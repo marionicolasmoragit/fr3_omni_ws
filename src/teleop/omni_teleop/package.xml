@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>omni_teleop_v2</name>
+  <name>omni_teleop</name>
   <version>0.2.0</version>
   <description>Teleoperación Geomagic Touch/Omni -> Franka FR3 (impedancia cartesiana vía teleop_gate) con realimentación háptica 3 DOF.</description>
   <maintainer email="todo@example.com">TODO</maintainer>

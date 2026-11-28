@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PORTATIL (fuera del contenedor): red, contenedor, driver del Omni y omni_teleop_v2.
+# PORTATIL (fuera del contenedor): red, contenedor, driver del Omni y omni_teleop.
 #
 #   ./lanzar_omni.sh
 #
@@ -7,11 +7,11 @@
 # No arma el gate: eso se hace a mano en el PC del robot.
 
 # >>> RELLENAR: comando con el que se lanza el driver del Omni dentro del contenedor <<<
-DRIVER_CMD="${DRIVER_CMD:-}"
+DRIVER_CMD="${DRIVER_CMD:-ros2 run sensable_phantom sensable_phantom}"
 
 CONTAINER="${CONTAINER:-fr3-teleop_container}"
-WS="${WS:-/alumno/Phantom/omni_ws}"                                      # ruta DENTRO del contenedor
-PKG="${PKG:-$WS/src/omni_teleop_v2_renombrado/omni_teleop_v2}"
+WS="${WS:-/alumno/Phantom/fr3_omni_ws}"                                      # ruta DENTRO del contenedor
+PKG="${PKG:-$WS/src/teleop/omni_teleop}"
 CFG="$PKG/config/omni_teleop.yaml"
 IFACE="${IFACE:-enp3s0}"                                          # interfaz del PORTATIL
 MY_IP="192.168.10.1"
@@ -96,9 +96,9 @@ else
 fi
 
 # --- 4. Teleoperacion ---
-info "4/4 Lanzando omni_teleop_v2"
+info "4/4 Lanzando omni_teleop"
 inside "grep -E 'position_scale|force_output_enabled|max_force_to_omni_n|haptic_sign' $CFG"
-start_inside omni_teleop "ros2 launch omni_teleop_v2 omni_teleop.launch.py config:=$CFG"
+start_inside omni_teleop "ros2 launch omni_teleop omni_teleop.launch.py config:=$CFG"
 STARTED+=(omni_teleop)
 sleep 3
 alive omni_teleop || fail "omni_teleop se ha cerrado. Mira $LOG_DIR/omni_teleop.log"

@@ -35,15 +35,14 @@ sudo apt install -y python3-numpy python3-pytest python3-colcon-common-extension
                     ros-$ROS_DISTRO-domain-bridge
 # (no hace falta nada de pip)
 
-mkdir -p ~/ros2_ws/src && cp -r omni_teleop_v2 ~/ros2_ws/src/
-cd ~/ros2_ws
+cd /alumno/Phantom/fr3_omni_ws     # raíz del repositorio dentro del contenedor
 source /opt/ros/$ROS_DISTRO/setup.bash
-colcon build --packages-select omni_teleop_v2 --symlink-install
+colcon build --packages-select omni_teleop --symlink-install
 source install/setup.bash
 
 # tests de la lógica pura
-colcon test --packages-select omni_teleop_v2 && colcon test-result --verbose
-# o directamente:  cd src/omni_teleop_v2 && python3 -m pytest -q test/
+colcon test --packages-select omni_teleop && colcon test-result --verbose
+# o directamente:  cd src/teleop/omni_teleop && python3 -m pytest -q test/
 ```
 
 Si `colcon build` avisa de `script_dir` o de `setup.py develop` deprecados (setuptools reciente), son
@@ -70,10 +69,10 @@ Para el contenedor:
 2. **Bridge (una sola instancia, recomendado en el PC del Omni, para no cargar el PC RT):**
    ```bash
    ros2 run domain_bridge domain_bridge \
-     $(ros2 pkg prefix omni_teleop_v2)/share/omni_teleop_v2/config/domain_bridge_teleop.yaml
+     $(ros2 pkg prefix omni_teleop)/share/omni_teleop/config/domain_bridge_teleop.yaml
    ```
 3. **Omni:** el driver `sensable_phantom` y después
-   `ros2 launch omni_teleop_v2 omni_teleop.launch.py`.
+   `ros2 launch omni_teleop omni_teleop.launch.py`.
 4. Revisa el log. Tiene que verse `Estado: HOLD`, con objetivo a unos 200 Hz y 0 rechazados.
 5. **Operador:** con el clutch suelto, arma el gate a mano:
    `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"` (en el dominio 20).
@@ -108,7 +107,7 @@ Además, el objetivo publicado pasa por un limitador local de 0.10 m/s y 0.5 rad
 
 ```bash
 # Terminal 1. El robot simulado tiene una pared virtual en z = 0.28 m.
-ros2 launch omni_teleop_v2 omni_teleop.launch.py use_fake_omni:=true use_fake_robot:=true
+ros2 launch omni_teleop omni_teleop.launch.py use_fake_omni:=true use_fake_robot:=true
 ```
 ```bash
 # Terminal 2: comprobaciones
@@ -121,8 +120,8 @@ ros2 topic echo /arm/button1                     # 6 s pulsado / 3 s suelto
 ```
 Prueba de timeouts: el objetivo debe dejar de publicarse durante cada corte y hay que re-pulsar para volver a enganchar. Para lanzarla, para el fake del launch y arranca otro con cortes:
 ```bash
-ros2 run omni_teleop_v2 fake_omni --ros-args \
-  --params-file $(ros2 pkg prefix omni_teleop_v2)/share/omni_teleop_v2/config/omni_teleop.yaml \
+ros2 run omni_teleop fake_omni --ros-args \
+  --params-file $(ros2 pkg prefix omni_teleop)/share/omni_teleop/config/omni_teleop.yaml \
   -p dropout_every_s:=5.0 -p dropout_len_s:=0.2
 ```
 `fake_omni` comprueba dos cosas en el log:

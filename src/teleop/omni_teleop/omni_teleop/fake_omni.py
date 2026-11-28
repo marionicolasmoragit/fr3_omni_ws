@@ -16,8 +16,8 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 
-from omni_teleop_v2 import msg_adapters as ma
-from omni_teleop_v2.teleop_core import quat_from_axis_angle
+from omni_teleop import msg_adapters as ma
+from omni_teleop.teleop_core import quat_from_axis_angle
 
 QOS_REL = QoSProfile(reliability=ReliabilityPolicy.RELIABLE,
                      history=HistoryPolicy.KEEP_LAST, depth=10)

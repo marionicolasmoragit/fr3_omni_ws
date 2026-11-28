@@ -20,8 +20,8 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
 
-from omni_teleop_v2 import msg_adapters as ma
-from omni_teleop_v2.teleop_core import normalize_quat, quat_slerp, saturate_norm
+from omni_teleop import msg_adapters as ma
+from omni_teleop.teleop_core import normalize_quat, quat_slerp, saturate_norm
 
 QOS_REL1 = QoSProfile(reliability=ReliabilityPolicy.RELIABLE, history=HistoryPolicy.KEEP_LAST,
                       depth=1, durability=DurabilityPolicy.VOLATILE)

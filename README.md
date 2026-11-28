@@ -8,9 +8,9 @@ en un contenedor Jazzy.
 src/franka/    libfranka, franka_ros2, franka_description
 src/control/   crisp_controllers (controlador de impedancia cartesiana)
 src/teleop/    fr3_teleop_support (teleop_gate, wrench_feedback, fake_teleop)
+               omni_teleop (nodo del Omni; se ejecuta en el portátil)
 config/        controllers_crisp.yaml (CRISP a 600 N/m)
-scripts/       compilar.sh y lanzadores del PC del robot
-portatil/      lo que va en el portátil (aquí no se compila)
+scripts/       compilar.sh, lanzadores del PC del robot y lanzar_omni.sh (portátil)
 docs/          guías de instalación y de red (de sus respectivos autores)
 ```
 `src/franka/` y `src/control/` no están en el repositorio: se descargan con `dependencies.repos`.
@@ -36,9 +36,18 @@ source ~/fr3_omni_ws/install/setup.bash
 ```
 Si `~/.bashrc` carga otro workspace (`jenga_ws`), cambia esa línea por la de `fr3_omni_ws`.
 
+En el portátil, dentro del contenedor (Jazzy), solo hace falta el paquete del Omni
+(el driver `sensable_phantom` va aparte):
+```bash
+cd /alumno/Phantom/fr3_omni_ws     # raíz del repositorio dentro del contenedor
+source /opt/ros/jazzy/setup.bash
+colcon build --packages-select omni_teleop --symlink-install
+```
+`lanzar_omni.sh` supone esa ruta; si es otra, define la variable `WS`.
+
 ## Usar
 1. PC del robot: `~/fr3_omni_ws/scripts/lanzar_teleop_omni.sh`
-2. Portátil (fuera del contenedor): `./lanzar_omni.sh`
+2. Portátil (fuera del contenedor): `scripts/lanzar_omni.sh`
 3. Armar, con la seta en la mano:
    `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
 

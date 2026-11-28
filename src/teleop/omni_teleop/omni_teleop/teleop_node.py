@@ -22,8 +22,8 @@ from rclpy.qos import (DurabilityPolicy, HistoryPolicy, QoSProfile,
                        ReliabilityPolicy)
 from std_msgs.msg import String
 
-from omni_teleop_v2 import msg_adapters as ma
-from omni_teleop_v2.teleop_core import TeleopCore, TeleopParams, rpy_to_matrix
+from omni_teleop import msg_adapters as ma
+from omni_teleop.teleop_core import TeleopCore, TeleopParams, rpy_to_matrix
 
 # QoS -------------------------------------------------------------------------
 # Objetivo al gate: exactamente lo pedido en el contrato.

@@ -1,6 +1,6 @@
 # domain_bridge: dominio 10 (PC Omni) <-> dominio 20 (PC robot)
 # Lanzar UNA sola instancia:
-#   ros2 run domain_bridge domain_bridge $(ros2 pkg prefix omni_teleop_v2)/share/omni_teleop_v2/config/domain_bridge_teleop.yaml
+#   ros2 run domain_bridge domain_bridge $(ros2 pkg prefix omni_teleop)/share/omni_teleop/config/domain_bridge_teleop.yaml
 #
 # Sintaxis VERIFICADA contra examples/example_bridge_config.yaml del repo ros2/domain_bridge:
 #   name, from_domain, to_domain, topics:<nombre>:{type, qos:{reliability: best_effort}, reversed}

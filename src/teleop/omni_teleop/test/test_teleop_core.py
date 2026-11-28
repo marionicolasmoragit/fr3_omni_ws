@@ -4,7 +4,7 @@ import math
 import numpy as np
 import pytest
 
-from omni_teleop_v2.teleop_core import (
+from omni_teleop.teleop_core import (
     ForceRamp, PoseEma, PoseRateLimiter, State, TeleopCore, TeleopParams,
     matrix_to_quat, normalize_quat, quat_angle_between, quat_from_axis_angle,
     quat_mul, quat_to_matrix, rpy_to_matrix, saturate_norm, scale_rotation,

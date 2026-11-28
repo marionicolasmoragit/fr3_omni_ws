@@ -2,7 +2,7 @@ from glob import glob
 
 from setuptools import setup
 
-package_name = 'omni_teleop_v2'
+package_name = 'omni_teleop'
 
 setup(
     name=package_name,
@@ -23,9 +23,9 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            'omni_teleop_node = omni_teleop_v2.teleop_node:main',
-            'fake_omni = omni_teleop_v2.fake_omni:main',
-            'fake_robot_side = omni_teleop_v2.fake_robot_side:main',
+            'omni_teleop_node = omni_teleop.teleop_node:main',
+            'fake_omni = omni_teleop.fake_omni:main',
+            'fake_robot_side = omni_teleop.fake_robot_side:main',
         ],
     },
 )
