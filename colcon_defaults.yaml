@@ -1,0 +1,10 @@
+# Build only workspace sources, without compiling tests.
+build:
+  base-paths: [src]
+  symlink-install: true
+  executor: sequential
+  cmake-args:
+    - -DCMAKE_BUILD_TYPE=Release
+    - -DBUILD_TESTING=OFF
+    - -DBUILD_TESTS=OFF
+    - -DBUILD_EXAMPLES=OFF

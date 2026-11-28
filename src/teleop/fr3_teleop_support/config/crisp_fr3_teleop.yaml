@@ -1,0 +1,76 @@
+# Configuracion del controlador CRISP (crisp_controllers/CartesianController) para el FR3.
+# VALORES DE PUESTA EN MARCHA, NO VALIDADOS en vuestro robot: rigideces bajas y recortes pequenos.
+#
+# Como usarlo: copia estos dos bloques en el YAML de controladores que cargue vuestro
+# controller_manager (el de vuestro bringup) y arranca el controlador con el spawner.
+#
+# Fuerza maxima aproximada del muelle = rigidez x recorte:
+#   200 N/m x 0.03 m = 6 N      (traslacion)
+#   10 Nm/rad x 0.2 rad = 2 Nm  (rotacion)
+
+controller_manager:
+  ros__parameters:
+    cartesian_impedance_controller:
+      type: crisp_controllers/CartesianController
+
+cartesian_impedance_controller:
+  ros__parameters:
+    joints: [fr3_joint1, fr3_joint2, fr3_joint3, fr3_joint4, fr3_joint5, fr3_joint6, fr3_joint7]
+    end_effector_frame: fr3_hand_tcp     # mismo valor que ee_frame de teleop_gate
+    base_frame: fr3_link0
+
+    use_operational_space: false
+    use_local_jacobian: true             # el error se expresa en el marco del efector:
+                                         # k_pos_z actua a lo largo del eje de la sonda
+    use_gravity_compensation: false      # Franka ya compensa la gravedad: dejar en false
+    use_coriolis_compensation: false
+    use_friction: false
+
+    limit_error: true
+    limit_torques: true
+    max_delta_tau: 0.5                   # Nm por ciclo (0.5 Nm a 1 kHz = 500 Nm/s < 1000 Nm/s de Franka)
+
+    task:
+      k_pos_x: 200.0
+      k_pos_y: 200.0
+      k_pos_z: 200.0
+      k_rot_x: 10.0
+      k_rot_y: 10.0
+      k_rot_z: 10.0
+      error_clip:
+        x: 0.03
+        y: 0.03
+        z: 0.03
+        rx: 0.2
+        ry: 0.2
+        rz: 0.2
+
+    nullspace:
+      stiffness: 1.0
+      projector_type: kinematic
+      max_tau: 5.0
+      weights:
+        fr3_joint1:
+          value: 1.0
+        fr3_joint2:
+          value: 1.0
+        fr3_joint3:
+          value: 1.0
+        fr3_joint4:
+          value: 1.0
+        fr3_joint5:
+          value: 1.0
+        fr3_joint6:
+          value: 1.0
+        fr3_joint7:
+          value: 1.0
+
+    # Tope de rigidez: se aplica tambien a los valores de este fichero
+    variable_max_stiffness:
+      translational: 400.0
+      rotational: 25.0
+    variable_stiffness:
+      enabled: false
+
+    filter:
+      target_pose: 0.1

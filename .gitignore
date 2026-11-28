@@ -1,0 +1,11 @@
+# compilacion
+build/
+install/
+log/
+__pycache__/
+*.pyc
+# paquetes externos: se descargan con dependencies.repos
+/src/franka/
+/src/control/
+# notas locales
+/CLAUDE.md

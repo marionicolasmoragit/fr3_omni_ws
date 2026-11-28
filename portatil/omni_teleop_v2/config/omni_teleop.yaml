@@ -1,0 +1,91 @@
+# Parámetros de omni_teleop / fake_omni / fake_robot_side.
+# Todo lo marcado [VERIFICAR] es un SUPUESTO: comprobar con el driver real
+#   ros2 topic list -t ; ros2 topic echo --once <topic> ; ros2 topic info -v <topic>
+# Los parámetros están congelados en ejecución: para cambiarlos, reiniciar el nodo.
+
+omni_teleop:
+  ros__parameters:
+    # ---------------- Omni (driver sensable_phantom) ----------------
+    omni_pose_topic: /arm/measured_cp          # [VERIFICAR] nombre
+    omni_pose_msg_type: PoseStamped            # [VERIFICAR] PoseStamped | TransformStamped
+    units_scale: 1.0                           # [VERIFICAR] 1.0 si el driver da metros, 0.001 si da mm
+    omni_max_abs_position_m: 0.5               # |x|,|y|,|z| mayores (ya escalados) => dato rechazado
+    omni_button_topic: /arm/button1            # [VERIFICAR] nombre (botón usado como clutch)
+    button_msg_type: Joy                       # [VERIFICAR] Joy | Bool
+    button_index: 0                            # índice en Joy.buttons
+    button_invert: false
+    button_qos_reliable: true                  # false si el driver publica el botón BEST_EFFORT
+    omni_force_topic: /arm/servo_cf            # [VERIFICAR] nombre
+    omni_force_msg_type: WrenchStamped         # [VERIFICAR] WrenchStamped | Wrench | Vector3Stamped
+    omni_force_frame_id: ""                    # frame_id de la fuerza, si el driver lo exige
+    force_output_enabled: false                # ¡false hasta verificar el signo! (ver README)
+    force_preview_topic: /omni_teleop/force_preview
+
+    # ---------------- Contrato con el robot (no tocar) ----------------
+    target_topic: /teleop/target_pose_raw
+    measured_topic: /teleop/measured_pose
+    wrench_topic: /teleop/haptic_wrench
+    status_topic: /teleop/status
+    robot_base_frame: fr3_link0
+    publish_rate_hz: 200.0
+
+    # ---------------- Mapeo ----------------
+    position_scale: 0.3                        # subir poco a poco tras probar
+    rot_scale: 0.5                             # solo en orientation_mode: relative
+    orientation_mode: fixed                    # fixed | relative
+    # Rotación Omni -> fr3_link0 (v_base = R · v_omni). [VERIFICAR] depende de
+    # cómo estén colocados el Omni y el operador respecto al robot.
+    omni_to_base_mode: rpy                     # rpy | matrix
+    omni_to_base_rpy: [0.0, 0.0, 0.0]          # rad, R = Rz(y)·Ry(p)·Rx(r)
+    # Ejemplo (NO verificado): convención OpenHaptics (x derecha, y arriba,
+    # z hacia el operador) con el operador detrás del robot mirando hacia +x_base:
+    #   omni_to_base_mode: matrix
+    #   omni_to_base_matrix: [0.0, 0.0, -1.0,  -1.0, 0.0, 0.0,  0.0, 1.0, 0.0]
+    omni_to_base_matrix: [1.0, 0.0, 0.0,  0.0, 1.0, 0.0,  0.0, 0.0, 1.0]   # fila a fila
+    ema_alpha: 1.0                             # 1.0 = sin filtro; 0.3 = más suave (más retraso)
+
+    # ---------------- Fuerza al Omni ----------------
+    max_force_to_omni_n: 1.5                   # tope de código 3.3 N; continuo del Touch ~0.88 N
+    force_rise_rate_nps: 5.0
+    haptic_sign: 1.0                           # [VERIFICAR] +1 / -1
+
+    # ---------------- Seguridad ----------------
+    omni_timeout_s: 0.05
+    measured_timeout_s: 0.3
+    wrench_timeout_s: 0.2
+    measured_jump_m: 0.05                      # salto entre mensajes => re-indexar
+    measured_jump_rad: 0.35
+    max_divergence_m: 0.05                     # objetivo vs medida => re-indexar
+    max_divergence_rad: 0.35
+    status_timeout_s: 0.5                      # sin /teleop/status no se engancha
+    reindex_keep_m: 0.02                       # al enganchar, partir del último objetivo
+    reindex_keep_rad: 0.175                    # si está así de cerca de la pose medida
+    max_lin_speed_mps: 0.10                    # límite local (igual que el gate)
+    max_ang_speed_radps: 0.5
+    check_single_publisher: true
+    shutdown_zero_count: 10
+    log_period_s: 5.0
+
+fake_omni:
+  ros__parameters:
+    # Deben coincidir con los de omni_teleop
+    omni_pose_topic: /arm/measured_cp
+    omni_pose_msg_type: PoseStamped
+    omni_button_topic: /arm/button1
+    button_msg_type: Joy
+    button_index: 0
+    omni_force_topic: /arm/servo_cf
+    omni_force_msg_type: WrenchStamped
+    rate_hz: 200.0
+    output_units_scale: 1.0
+    radius_m: 0.02
+    period_s: 8.0
+    press_s: 6.0
+    release_s: 3.0
+    dropout_every_s: 0.0
+
+fake_robot_side:
+  ros__parameters:
+    initial_position: [0.4, 0.0, 0.3]
+    initial_orientation_xyzw: [1.0, 0.0, 0.0, 0.0]
+    wall_z: 0.28

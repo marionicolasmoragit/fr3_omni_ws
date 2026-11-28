@@ -1,0 +1,49 @@
+# Parametros de los nodos de apoyo. Todos los valores son de ARRANQUE PRUDENTE:
+# ajustalos con calma y con el robot en una zona despejada.
+
+teleop_gate:
+  ros__parameters:
+    # Marcos: ee_frame DEBE ser el mismo que end_effector_frame del controlador CRISP.
+    base_frame: fr3_link0
+    ee_frame: fr3_hand_tcp
+    check_frame: true             # rechaza poses cuyo frame_id no sea base_frame
+
+    input_topic: /teleop/target_pose_raw
+    output_topic: /target_pose    # CRISP (este fork) escucha en /target_pose, no en <controlador>/target_pose
+    contact_wrench_topic: /teleop/contact_wrench
+    publish_rate_hz: 200.0
+
+    # Caja de trabajo en base_frame [m]. AJUSTAR a vuestra mesa / fantoma.
+    workspace_min: [0.25, -0.30, 0.15]
+    workspace_max: [0.65, 0.30, 0.65]
+
+    max_lin_speed: 0.10           # m/s del objetivo (el robot nunca recibe saltos)
+    max_ang_speed: 0.5            # rad/s
+    max_tilt_deg: 30.0            # inclinacion maxima respecto a la orientacion al armar
+    max_lead_lin_m: 0.02          # el objetivo no se adelanta mas de 2 cm a la pose medida
+    max_lead_ang_deg: 10.0        # ni 10 grados (acota la fuerza = rigidez x adelanto)
+    input_timeout_s: 0.10         # sin mensajes del teleop -> mantiene la pose actual
+    measured_timeout_s: 0.30      # sin pose medida (TF) -> fallo y desarma
+
+    # Vigilante de fuerza: si la fuerza fisica supera el limite, desarma y relaja.
+    # Pon 0.0 para desactivarlo SOLO en pruebas sin el nodo wrench_feedback.
+    force_limit_n: 10.0
+    wrench_timeout_s: 0.30        # sin fuerza medida (con el limite activo) -> fallo
+
+wrench_feedback:
+  ros__parameters:
+    input_topic: /franka_robot_state_broadcaster/external_wrench_in_base_frame
+    contact_topic: /teleop/contact_wrench
+    haptic_topic: /teleop/haptic_wrench
+    output_frame_id: fr3_link0
+    publish_rate_hz: 200.0
+    lpf_cutoff_hz: 20.0
+    stale_timeout_s: 0.2
+    zero_bias_seconds: 1.0
+
+    # Preparacion para el Omni (ficha: ~0.88 N de fuerza continua). Acordar con el equipo del haptico.
+    haptic_deadband_n: 0.5
+    haptic_scale: 0.1
+    haptic_max_force_n: 1.5
+    haptic_sign: 1.0              # cambiar a -1.0 si el sentido de la fuerza es el contrario
+    publish_torque: false

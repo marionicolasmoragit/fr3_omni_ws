@@ -1,0 +1,199 @@
+# Generado: franka_bringup/config/controllers.yaml + bloques CRISP de
+# fr3_teleop_support/config/crisp_fr3_teleop.yaml (guia, apartado 2.4)
+/**:
+  controller_manager:
+    ros__parameters:
+      update_rate: 1000
+      thread_priority: 98
+      cartesian_elbow_example_controller:
+        type: franka_example_controllers/CartesianElbowExampleController
+      cartesian_orientation_example_controller:
+        type: franka_example_controllers/CartesianOrientationExampleController
+      cartesian_pose_elbow_example_controller:
+        type: franka_example_controllers/CartesianElbowExampleController
+      cartesian_pose_example_controller:
+        type: franka_example_controllers/CartesianPoseExampleController
+      cartesian_velocity_example_controller:
+        type: franka_example_controllers/CartesianVelocityExampleController
+      elbow_example_controller:
+        type: franka_example_controllers/ElbowExampleController
+      franka_robot_state_broadcaster:
+        type: franka_robot_state_broadcaster/FrankaRobotStateBroadcaster
+        state_interfaces: robot_state
+      gravity_compensation_example_controller:
+        type: franka_example_controllers/GravityCompensationExampleController
+      gripper_example_controller:
+        type: franka_example_controllers/GripperExampleController
+      joint_impedance_example_controller:
+        type: franka_example_controllers/JointImpedanceExampleController
+      joint_impedance_with_ik_example_controller:
+        type: franka_example_controllers/JointImpedanceWithIKExampleController
+      joint_position_example_controller:
+        type: franka_example_controllers/JointPositionExampleController
+      joint_state_broadcaster:
+        type: joint_state_broadcaster/JointStateBroadcaster
+      joint_velocity_example_controller:
+        type: franka_example_controllers/JointVelocityExampleController
+      model_example_controller:
+        type: franka_example_controllers/ModelExampleController
+      move_to_start_example_controller:
+        type: franka_example_controllers/MoveToStartExampleController
+      swerve_drive_controller:
+        type: franka_mobile/SwerveDriveController
+      cartesian_impedance_controller:
+        type: crisp_controllers/CartesianController
+  joint_impedance_example_controller:
+    ros__parameters:
+      k_gains:
+      - 24.0
+      - 24.0
+      - 24.0
+      - 24.0
+      - 10.0
+      - 6.0
+      - 2.0
+      d_gains:
+      - 2.0
+      - 2.0
+      - 2.0
+      - 1.0
+      - 1.0
+      - 1.0
+      - 0.5
+  franka_robot_state_broadcaster:
+    ros__parameters:
+      convenience_publish_rate: 1000
+  joint_impedance_with_ik_example_controller:
+    ros__parameters:
+      k_gains:
+      - 600.0
+      - 600.0
+      - 600.0
+      - 600.0
+      - 250.0
+      - 150.0
+      - 50.0
+      d_gains:
+      - 30.0
+      - 30.0
+      - 30.0
+      - 30.0
+      - 10.0
+      - 10.0
+      - 5.0
+  move_to_start_example_controller:
+    ros__parameters:
+      k_gains:
+      - 600.0
+      - 600.0
+      - 600.0
+      - 600.0
+      - 250.0
+      - 150.0
+      - 50.0
+      d_gains:
+      - 30.0
+      - 30.0
+      - 30.0
+      - 30.0
+      - 10.0
+      - 10.0
+      - 5.0
+  swerve_drive_controller:
+    ros__parameters:
+      wheel_1_link_name: argo_drive_front_link
+      wheel_2_link_name: argo_drive_rear_link
+      state_interface_prefix: tmrv0_2_
+      tf_frame_id: base
+      linear:
+        x:
+          has_velocity_limits: true
+          max_velocity: 0.35
+          min_velocity: -0.35
+          has_acceleration_limits: true
+          max_acceleration: 0.4
+          min_acceleration: -0.4
+          has_jerk_limits: false
+          max_jerk: 10.0
+          min_jerk: -10.0
+        y:
+          has_velocity_limits: true
+          max_velocity: 0.35
+          min_velocity: -0.35
+          has_acceleration_limits: true
+          max_acceleration: 0.4
+          min_acceleration: -0.4
+          has_jerk_limits: false
+          max_jerk: 10.0
+          min_jerk: -10.0
+      angular:
+        z:
+          has_velocity_limits: true
+          max_velocity: 0.5
+          min_velocity: -0.5
+          has_acceleration_limits: true
+          max_acceleration: 0.3
+          min_acceleration: -0.3
+          has_jerk_limits: false
+          max_jerk: 10.0
+          min_jerk: -10.0
+  cartesian_impedance_controller:
+    ros__parameters:
+      joints:
+      - fr3_joint1
+      - fr3_joint2
+      - fr3_joint3
+      - fr3_joint4
+      - fr3_joint5
+      - fr3_joint6
+      - fr3_joint7
+      end_effector_frame: fr3_hand_tcp
+      base_frame: fr3_link0
+      use_operational_space: false
+      use_local_jacobian: true
+      use_gravity_compensation: false
+      use_coriolis_compensation: false
+      use_friction: false
+      limit_error: true
+      limit_torques: true
+      max_delta_tau: 0.5
+      task:
+        k_pos_x: 600.0
+        k_pos_y: 600.0
+        k_pos_z: 600.0
+        k_rot_x: 10.0
+        k_rot_y: 10.0
+        k_rot_z: 10.0
+        error_clip:
+          x: 0.03
+          y: 0.03
+          z: 0.03
+          rx: 0.2
+          ry: 0.2
+          rz: 0.2
+      nullspace:
+        stiffness: 1.0
+        projector_type: kinematic
+        max_tau: 5.0
+        weights:
+          fr3_joint1:
+            value: 1.0
+          fr3_joint2:
+            value: 1.0
+          fr3_joint3:
+            value: 1.0
+          fr3_joint4:
+            value: 1.0
+          fr3_joint5:
+            value: 1.0
+          fr3_joint6:
+            value: 1.0
+          fr3_joint7:
+            value: 1.0
+      variable_max_stiffness:
+        translational: 600.0
+        rotational: 25.0
+      variable_stiffness:
+        enabled: false
+      filter:
+        target_pose: 0.1

@@ -1,0 +1,19 @@
+# Paquetes externos, fijados al commit con el que funciona la practica.
+#   vcs import --recursive src < dependencies.repos
+repositories:
+  franka/libfranka:
+    type: git
+    url: https://github.com/frankarobotics/libfranka.git
+    version: 95b406f47c97cedfbe426c04d8fb7f83a9885e1c
+  franka/franka_ros2:
+    type: git
+    url: https://github.com/frankarobotics/franka_ros2.git
+    version: 100603637134b79c1382a1dadb84ca87e7ed32c6
+  franka/franka_description:
+    type: git
+    url: https://github.com/frankarobotics/franka_description.git
+    version: 02afaae282d4a8e10d7d2f781b23b3515c303ce5
+  control/crisp_controllers:
+    type: git
+    url: https://github.com/utiasDSL/crisp_controllers.git
+    version: 0279dc8f1196dab6a2b2cd5af853dd3d4dc3a969
