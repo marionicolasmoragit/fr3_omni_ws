@@ -3,13 +3,19 @@
 #
 #   ./lanzar_omni.sh
 #
-# Ctrl+C: cierra primero omni_teleop (envia fuerza cero) y despues el driver.
+# Si el contenedor no esta en marcha lo levanta, y al terminar lo cierra. Si ya
+# estaba abierto (p. ej. con el alias fr3), lo usa y lo deja abierto.
+# Ctrl+C: cierra primero omni_teleop (envia fuerza cero), despues el driver y por
+# ultimo el contenedor.
 # No arma el gate: eso se hace a mano en el PC del robot.
 
 # >>> RELLENAR: comando con el que se lanza el driver del Omni dentro del contenedor <<<
 DRIVER_CMD="${DRIVER_CMD:-ros2 run sensable_phantom sensable_phantom}"
 
 CONTAINER="${CONTAINER:-fr3-teleop_container}"
+SERVICE="${SERVICE:-kinova-fr3}"                                  # servicio de docker compose
+# docker-compose.yml esta en la carpeta que contiene el workspace
+COMPOSE_YML="${COMPOSE_YML:-$(dirname "$(readlink -f "$0")")/../../docker-compose.yml}"
 WS="${WS:-/alumno/Phantom/fr3_omni_ws}"                                      # ruta DENTRO del contenedor
 PKG="${PKG:-$WS/src/teleop/omni_teleop}"
 CFG="$PKG/config/omni_teleop.yaml"
@@ -31,8 +37,14 @@ inside() { "${DOCKER[@]}" exec "$CONTAINER" bash -c "$ENV_CMD; $1"; }
 
 # Lanza algo dentro del contenedor guardando su PID para poder pararlo despues
 start_inside() {   # nombre comando
-  "${DOCKER[@]}" exec "$CONTAINER" bash -c "$ENV_CMD; echo \$\$ > /tmp/$1.pid; exec $2" \
+  "${DOCKER[@]}" exec "$CONTAINER" rm -f "/tmp/$1.pid"
+  "${DOCKER[@]}" exec "$CONTAINER" bash -c "echo \$\$ > /tmp/$1.pid; $ENV_CMD; exec $2" \
     > "$LOG_DIR/$1.log" 2>&1 &
+  # Esperar a que exista el PID: si no, parece que el proceso se ha cerrado
+  for _ in $(seq 1 25); do
+    "${DOCKER[@]}" exec "$CONTAINER" test -s "/tmp/$1.pid" && return 0
+    sleep 0.2
+  done
 }
 alive() { "${DOCKER[@]}" exec "$CONTAINER" bash -c "kill -0 \$(cat /tmp/$1.pid 2>/dev/null) 2>/dev/null"; }
 stop_inside() {
@@ -49,8 +61,13 @@ cleanup() {
   trap - EXIT
   echo
   for (( i=${#STARTED[@]}-1; i>=0; i-- )); do stop_inside "${STARTED[$i]}"; done
+  if [ "$OWN_CONTAINER" = 1 ]; then
+    info "Cerrando el contenedor"
+    "${DOCKER[@]}" stop -t 2 "$CONTAINER" >/dev/null || echo "[omni] No se pudo cerrar $CONTAINER"
+  fi
   info "Parado. Logs en $LOG_DIR"
 }
+OWN_CONTAINER=0        # 1 si lo levanta este script (y por tanto lo cierra)
 
 [ -n "$DRIVER_CMD" ] || fail "Falta DRIVER_CMD: edita este script y pon el comando del driver del Omni."
 
@@ -65,19 +82,31 @@ fi
 info "1/4 Red correcta"
 
 # --- 2. Contenedor ---
-"${DOCKER[@]}" inspect "$CONTAINER" >/dev/null 2>&1 || fail "No existe el contenedor $CONTAINER"
-if [ "$("${DOCKER[@]}" inspect -f '{{.State.Running}}' "$CONTAINER")" != true ]; then
-  "${DOCKER[@]}" start "$CONTAINER" >/dev/null || fail "No arranca el contenedor"
+LOG_DIR="$HOME/omni_logs/$(date +%Y%m%d_%H%M%S)"
+mkdir -p "$LOG_DIR"
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+running() { [ "$("${DOCKER[@]}" inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = true ]; }
+if ! running; then
+  OWN_CONTAINER=1
+  if "${DOCKER[@]}" inspect "$CONTAINER" >/dev/null 2>&1; then
+    info "    Arrancando el contenedor"
+    "${DOCKER[@]}" start "$CONTAINER" >/dev/null || fail "No arranca el contenedor"
+  else
+    [ -f "$COMPOSE_YML" ] || { OWN_CONTAINER=0; fail "No existe $COMPOSE_YML"; }
+    info "    Levantando el contenedor"
+    "${DOCKER[@]}" compose -f "$COMPOSE_YML" run -d --rm --name "$CONTAINER" "$SERVICE" >/dev/null \
+      || { OWN_CONTAINER=0; fail "No se pudo crear el contenedor (¿esta conectado el Omni?)"; }
+  fi
   sleep 2
+  running || fail "El contenedor se ha cerrado nada mas arrancar"
+else
+  info "    El contenedor ya estaba abierto: no lo cerrare al terminar"
 fi
 inside "test -f $CFG" || fail "No existe $CFG dentro del contenedor"
 inside "pgrep -f '[o]mni_teleop_node' >/dev/null" && fail "Ya hay un omni_teleop_node corriendo en el contenedor"
 info "2/4 Contenedor en marcha"
-
-LOG_DIR="$HOME/omni_logs/$(date +%Y%m%d_%H%M%S)"
-mkdir -p "$LOG_DIR"
-trap cleanup EXIT
-trap 'exit 130' INT TERM
 
 # --- 3. Driver (si ya esta publicando, se usa el que hay) ---
 pose_ok() { inside "timeout 5 ros2 topic echo /arm/measured_cp --once >/dev/null 2>&1"; }

@@ -47,7 +47,8 @@ colcon build --packages-select omni_teleop --symlink-install
 
 ## Usar
 1. PC del robot: `~/fr3_omni_ws/scripts/lanzar_teleop_omni.sh`
-2. Portátil (fuera del contenedor): `scripts/lanzar_omni.sh`
+2. Portátil (fuera del contenedor): `scripts/lanzar_omni.sh` (levanta el contenedor si hace falta y lo
+   cierra al terminar; usa el `docker-compose.yml` de la carpeta que contiene el workspace)
 3. Armar, con la seta en la mano:
    `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
 
