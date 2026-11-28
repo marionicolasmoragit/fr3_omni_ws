@@ -60,12 +60,18 @@ Si los nombres de marcos son otros, cámbialos en los dos YAML:
 1. Robot: FCI activo, kernel RT, `ulimit -r` = 99. Lanza el bringup **sin controlador de movimiento**
    (`franka.launch.py` o el vuestro).
 2. Controlador: `ros2 run controller_manager spawner cartesian_impedance_controller`
-3. Nodos de apoyo: `ros2 launch fr3_teleop_support teleop_support.launch.py`
+3. Nodos de apoyo: `ros2 launch fr3_teleop_support teleop_support.launch.py` (gate, fuerza y botón de la pinza)
 4. Quita el sesgo de la fuerza (robot quieto, sonda sin tocar nada):
    `ros2 service call /wrench_feedback/zero_bias std_srvs/srv/Trigger`
 5. Comprueba: `ros2 topic echo /teleop/status`, `ros2 topic hz /teleop/contact_wrench`.
 6. Arma el gate: `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
 7. Desarmar: `... "{data: false}"` (el robot mantiene la pose actual).
+
+## Pinza (`gripper_button`)
+
+Cada pulsación del botón `back` del Omni (`/arm/back`) alterna abrir y cerrar la pinza Franka.
+Solo actúa con el gate armado y necesita el nodo `franka_gripper` (bringup con `load_gripper:=true`).
+Parámetros en `config/support_nodes.yaml`.
 
 ## Qué hace cada protección
 

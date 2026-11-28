@@ -13,4 +13,6 @@ def generate_launch_description():
              name="wrench_feedback", parameters=[cfg], output="screen"),
         Node(package="fr3_teleop_support", executable="teleop_gate",
              name="teleop_gate", parameters=[cfg], output="screen"),
+        Node(package="fr3_teleop_support", executable="gripper_button",
+             name="gripper_button", parameters=[cfg], output="screen"),
     ])

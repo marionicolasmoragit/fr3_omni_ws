@@ -47,3 +47,10 @@ wrench_feedback:
     haptic_max_force_n: 1.5
     haptic_sign: 1.0              # cambiar a -1.0 si el sentido de la fuerza es el contrario
     publish_torque: false
+
+gripper_button:
+  ros__parameters:
+    button_topic: /arm/back       # cada pulsacion alterna abrir/cerrar (solo con el gate armado)
+    force_n: 20.0                 # fuerza de agarre (maximo en el codigo: 40 N)
+    open_width_m: 0.078           # apertura (maximo 0.08 m)
+    speed_mps: 0.05

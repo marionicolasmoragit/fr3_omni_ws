@@ -5,7 +5,7 @@
 #
 # Armar (otra terminal, seta en la mano):
 #   ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"
-# Ctrl+C: desarma y para el vigilante, la pinza, los nodos de apoyo y el bringup.
+# Ctrl+C: desarma y para el vigilante, los nodos de apoyo (incluida la pinza) y el bringup.
 #
 # Variables: ROBOT_IP, LAPTOP_IP
 
@@ -36,7 +36,7 @@ cleanup() {
   info "Parando..."
   timeout 5 ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: false}" 2>/dev/null \
     | grep -q "success=True" && info "Gate desarmado"
-  # Orden inverso: pinza, nodos de apoyo, bringup
+  # Orden inverso: nodos de apoyo, bringup
   for (( i=${#PIDS[@]}-1; i>=0; i-- )); do
     kill -INT "${PIDS[$i]}" 2>/dev/null
     for _ in $(seq 1 10); do kill -0 "${PIDS[$i]}" 2>/dev/null || break; sleep 1; done
@@ -53,20 +53,20 @@ ping -c1 -W1 "$ROBOT_IP" >/dev/null || fail "El robot no responde en $ROBOT_IP"
 IFACE=$(ip -br addr | awk -v ip="$MY_IP/" 'index($0, ip) {print $1; exit}')
 [ -n "$IFACE" ] || fail "Ninguna interfaz tiene $MY_IP. Revisa el cable (~/fr3_omni_ws/docs/red.sh lab up INTERFAZ)."
 ping -c2 -W1 "$LAPTOP_IP" >/dev/null || fail "El portatil no responde en $LAPTOP_IP"
-info "1/8 Robot y portatil responden"
+info "1/7 Robot y portatil responden"
 
 # --- 2. Red ---
 if ! ip route get 239.255.0.1 2>/dev/null | grep -q "src $MY_IP"; then
-  info "2/8 Falta la ruta de multicast por $IFACE (pide contrasena de sudo)"
+  info "2/7 Falta la ruta de multicast por $IFACE (pide contrasena de sudo)"
   sudo ip route replace 224.0.0.0/4 dev "$IFACE" || fail "No se pudo poner la ruta"
 else
-  info "2/8 Ruta de multicast correcta ($IFACE)"
+  info "2/7 Ruta de multicast correcta ($IFACE)"
 fi
 
 # --- 3. Carga ---
 pgrep -x firefox >/dev/null && warn "Firefox esta abierto: cierralo (carga el PC y afecta al control)."
 LOAD=$(cut -d' ' -f1 /proc/loadavg)
-info "3/8 Carga del PC: $LOAD (8 nucleos)"
+info "3/7 Carga del PC: $LOAD (8 nucleos)"
 awk -v l="$LOAD" 'BEGIN{exit !(l>4)}' && warn "Carga alta antes de empezar."
 
 mkdir -p "$LOG_DIR"
@@ -75,7 +75,7 @@ trap 'exit 130' INT TERM
 info "    Logs en $LOG_DIR"
 
 # --- 4. Bringup ---
-info "4/8 Bringup del robot con pinza"
+info "4/7 Bringup del robot con pinza"
 ros2 launch franka_bringup franka.launch.py robot_type:=fr3 robot_ip:="$ROBOT_IP" \
   load_gripper:=true controllers_yaml:="$CONTROLLERS_YAML" > "$LOG_DIR/bringup.log" 2>&1 &
 PIDS+=($!)
@@ -97,14 +97,14 @@ echo
 echo -e "\033[1;33m>>> Se va a activar CRISP: el robot pasa a control por par y mantiene su pose actual.\033[0m"
 read -r -p ">>> Seta en la mano y zona revisada? Pulsa Enter para continuar (Ctrl+C para abortar) " \
   || fail "Sin confirmacion"
-info "5/8 Activando cartesian_impedance_controller"
+info "5/7 Activando cartesian_impedance_controller"
 ros2 run controller_manager spawner cartesian_impedance_controller > "$LOG_DIR/spawner.log" 2>&1 \
   || fail "El spawner ha fallado. Mira $LOG_DIR/spawner.log y $LOG_DIR/bringup.log"
 timeout 5 ros2 control list_controllers | grep -q "cartesian_impedance_controller.*active" \
   || fail "CRISP no aparece activo"
 
 # --- 6. Nodos de apoyo ---
-info "6/8 Nodos de apoyo (teleop_gate, wrench_feedback)"
+info "6/7 Nodos de apoyo (teleop_gate, wrench_feedback, boton de la pinza)"
 ros2 launch fr3_teleop_support teleop_support.launch.py > "$LOG_DIR/support.log" 2>&1 &
 PIDS+=($!)
 ok=0
@@ -117,18 +117,11 @@ done
 [ $ok = 1 ] || fail "Los nodos de apoyo no arrancan. Mira $LOG_DIR/support.log"
 
 # --- 7. Sesgo ---
-info "7/8 Quitando el sesgo de la fuerza (no toques el robot ni la pinza)"
+info "7/7 Quitando el sesgo de la fuerza (no toques el robot ni la pinza)"
 sleep 1
 timeout 10 ros2 service call /wrench_feedback/zero_bias std_srvs/srv/Trigger | grep -q "success=True" \
   || fail "zero_bias no ha respondido success=True"
 sleep 2
-
-# --- 8. Pinza ---
-info "8/8 Boton 'back' del Omni -> pinza"
-python3 "$WS/scripts/pinza_boton_back.py" > "$LOG_DIR/pinza.log" 2>&1 &
-PIDS+=($!)
-sleep 1
-kill -0 "${PIDS[-1]}" 2>/dev/null || warn "El nodo de la pinza no arranca. Mira $LOG_DIR/pinza.log"
 
 echo
 echo -e "\033[1;32m=== Robot listo. Gate DESARMADO. ===\033[0m"

@@ -1,9 +1,8 @@
-#!/usr/bin/env python3
 """Abre/cierra la pinza Franka con el boton 'back' del Omni (cada pulsacion alterna).
 
-Corre en el PC del robot (necesita franka_msgs):
-    python3 ~/fr3_omni_ws/scripts/pinza_boton_back.py
-Parametros: -p force_n:=20.0 -p open_width_m:=0.078 -p speed_mps:=0.05
+Corre en el PC del robot (necesita franka_msgs). Lo lanza teleop_support.launch.py:
+    ros2 run fr3_teleop_support gripper_button
+Parametros (config/support_nodes.yaml): button_topic, force_n, open_width_m, speed_mps
 
 - Solo mueve la pinza con el gate ARMADO (estado reciente en /teleop/status).
   Las pulsaciones con el gate desarmado se descartan, no quedan pendientes.

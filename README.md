@@ -7,7 +7,7 @@ en un contenedor Jazzy.
 ```
 src/franka/    libfranka, franka_ros2, franka_description
 src/control/   crisp_controllers (controlador de impedancia cartesiana)
-src/teleop/    fr3_teleop_support (teleop_gate, wrench_feedback)
+src/teleop/    fr3_teleop_support (teleop_gate, wrench_feedback, gripper_button)
                omni_teleop (nodo del Omni; se ejecuta en el portátil)
 config/        controllers_crisp.yaml (CRISP a 600 N/m)
 scripts/       compilar.sh, lanzadores del PC del robot y lanzar_omni.sh (portátil)
