@@ -7,7 +7,7 @@ en un contenedor Jazzy.
 ```
 src/franka/    libfranka, franka_ros2, franka_description
 src/control/   crisp_controllers (controlador de impedancia cartesiana)
-src/teleop/    fr3_teleop_support (teleop_gate, wrench_feedback, fake_teleop)
+src/teleop/    fr3_teleop_support (teleop_gate, wrench_feedback)
                omni_teleop (nodo del Omni; se ejecuta en el portátil)
 config/        controllers_crisp.yaml (CRISP a 600 N/m)
 scripts/       compilar.sh, lanzadores del PC del robot y lanzar_omni.sh (portátil)
@@ -52,4 +52,3 @@ colcon build --packages-select omni_teleop --symlink-install
    `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
 
 Botones del Omni: `front` = clutch, `back` = abrir/cerrar pinza.
-Sin Omni (prueba del robot): `scripts/lanzar_teleop_fr3.sh` (fake_teleop, ±5 cm en z).

@@ -24,8 +24,6 @@ setup(
     entry_points={
         'console_scripts': [
             'omni_teleop_node = omni_teleop.teleop_node:main',
-            'fake_omni = omni_teleop.fake_omni:main',
-            'fake_robot_side = omni_teleop.fake_robot_side:main',
         ],
     },
 )

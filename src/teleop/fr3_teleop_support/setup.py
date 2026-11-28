@@ -26,7 +26,6 @@ setup(
         "console_scripts": [
             "teleop_gate = fr3_teleop_support.teleop_gate:main",
             "wrench_feedback = fr3_teleop_support.wrench_feedback:main",
-            "fake_teleop = fr3_teleop_support.fake_teleop:main",
         ],
     },
 )

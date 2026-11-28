@@ -65,8 +65,7 @@ Si los nombres de marcos son otros, cámbialos en los dos YAML:
    `ros2 service call /wrench_feedback/zero_bias std_srvs/srv/Trigger`
 5. Comprueba: `ros2 topic echo /teleop/status`, `ros2 topic hz /teleop/contact_wrench`.
 6. Arma el gate: `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
-7. Prueba sin Omni: `ros2 run fr3_teleop_support fake_teleop --ros-args -p axis:=z -p amplitude_m:=0.01`
-8. Desarmar: `... "{data: false}"` (el robot mantiene la pose actual).
+7. Desarmar: `... "{data: false}"` (el robot mantiene la pose actual).
 
 ## Qué hace cada protección
 

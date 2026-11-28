@@ -1,4 +1,4 @@
-# Parámetros de omni_teleop / fake_omni / fake_robot_side.
+# Parámetros de omni_teleop.
 # Todo lo marcado [VERIFICAR] es un SUPUESTO: comprobar con el driver real
 #   ros2 topic list -t ; ros2 topic echo --once <topic> ; ros2 topic info -v <topic>
 # Los parámetros están congelados en ejecución: para cambiarlos, reiniciar el nodo.
@@ -67,27 +67,3 @@ omni_teleop:
     check_single_publisher: true
     shutdown_zero_count: 10
     log_period_s: 5.0
-
-fake_omni:
-  ros__parameters:
-    # Deben coincidir con los de omni_teleop
-    omni_pose_topic: /arm/measured_cp
-    omni_pose_msg_type: PoseStamped
-    omni_button_topic: /arm/front
-    button_msg_type: Joy
-    button_index: 0
-    omni_force_topic: /arm/servo_cf
-    omni_force_msg_type: WrenchStamped
-    rate_hz: 200.0
-    output_units_scale: 1.0
-    radius_m: 0.02
-    period_s: 8.0
-    press_s: 6.0
-    release_s: 3.0
-    dropout_every_s: 0.0
-
-fake_robot_side:
-  ros__parameters:
-    initial_position: [0.4, 0.0, 0.3]
-    initial_orientation_xyzw: [1.0, 0.0, 0.0, 0.0]
-    wall_z: 0.28
