@@ -7,11 +7,12 @@
 #   ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"
 # Ctrl+C: desarma y para el vigilante, los nodos de apoyo (incluida la pinza) y el bringup.
 #
-# Variables: ROBOT_IP, LAPTOP_IP
+# Variables: ROBOT_IP, LAPTOP_IP, NET_ROS2
 
 ROBOT_IP="${ROBOT_IP:-192.168.50.5}"
 LAPTOP_IP="${LAPTOP_IP:-192.168.10.1}"
 MY_IP="192.168.10.2"
+NET_ROS2="${NET_ROS2:-Conexion ROS2}"      # perfil de red del cable al portatil
 
 WS="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 CONTROLLERS_YAML="$WS/config/controllers_crisp.yaml"
@@ -50,8 +51,15 @@ cleanup() {
 pgrep -f ros2_control_node >/dev/null \
   && fail "Ya hay un bringup corriendo. Cierralo con Ctrl+C en su terminal."
 ping -c1 -W1 "$ROBOT_IP" >/dev/null || fail "El robot no responde en $ROBOT_IP"
-IFACE=$(ip -br addr | awk -v ip="$MY_IP/" 'index($0, ip) {print $1; exit}')
-[ -n "$IFACE" ] || fail "Ninguna interfaz tiene $MY_IP. Revisa el cable (~/fr3_omni_ws/docs/red.sh lab up INTERFAZ)."
+my_iface() { ip -br addr | awk -v ip="$MY_IP/" 'index($0, ip) {print $1; exit}'; }
+IFACE=$(my_iface)
+if [ -z "$IFACE" ]; then
+  info "    Activando el perfil de red '$NET_ROS2'"
+  nmcli connection up "$NET_ROS2" >/dev/null \
+    || fail "No se pudo activar '$NET_ROS2'. Revisa el cable (perfiles: nmcli connection show)"
+  IFACE=$(my_iface)
+  [ -n "$IFACE" ] || fail "Ninguna interfaz tiene $MY_IP tras activar '$NET_ROS2'"
+fi
 ping -c2 -W1 "$LAPTOP_IP" >/dev/null || fail "El portatil no responde en $LAPTOP_IP"
 info "1/7 Robot y portatil responden"
 

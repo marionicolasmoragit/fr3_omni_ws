@@ -20,6 +20,7 @@ WS="${WS:-/alumno/Phantom/fr3_omni_ws}"                                      # r
 PKG="${PKG:-$WS/src/teleop/omni_teleop}"
 CFG="$PKG/config/omni_teleop.yaml"
 IFACE="${IFACE:-enp3s0}"                                          # interfaz del PORTATIL
+NET_ROS2="${NET_ROS2:-ros-link}"                                  # perfil de red del PORTATIL
 MY_IP="192.168.10.1"
 ROBOT_PC="192.168.10.2"
 
@@ -72,8 +73,13 @@ OWN_CONTAINER=0        # 1 si lo levanta este script (y por tanto lo cierra)
 [ -n "$DRIVER_CMD" ] || fail "Falta DRIVER_CMD: edita este script y pon el comando del driver del Omni."
 
 # --- 1. Red ---
-ip -4 -br addr show "$IFACE" 2>/dev/null | grep -qF "$MY_IP/" \
-  || fail "$IFACE no tiene $MY_IP (nmcli connection up ros-link)"
+has_ip() { ip -4 -br addr show "$IFACE" 2>/dev/null | grep -qF "$MY_IP/"; }
+if ! has_ip; then
+  info "    Activando el perfil de red '$NET_ROS2'"
+  nmcli connection up "$NET_ROS2" >/dev/null \
+    || fail "No se pudo activar '$NET_ROS2'. Revisa el cable (perfiles: nmcli connection show)"
+  has_ip || fail "$IFACE sigue sin $MY_IP tras activar '$NET_ROS2'"
+fi
 ping -c2 -W1 "$ROBOT_PC" >/dev/null || fail "El PC del robot no responde en $ROBOT_PC"
 if ! ip route get 239.255.0.1 2>/dev/null | grep -q "src $MY_IP"; then
   info "Anadiendo la ruta de multicast (sudo)"

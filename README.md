@@ -53,6 +53,8 @@ El driver `sensable_phantom` viene en la imagen. El Omni se espera en `/dev/ttyA
 otro nombre, define `OMNI_DEV`.
 
 ## Usar
+0. PC del robot, al encender el equipo: `~/fr3_omni_ws/scripts/puesta_en_marcha.sh` (puesta en marcha
+   guiada: fecha, red, Desk, frenos y FCI)
 1. PC del robot: `~/fr3_omni_ws/scripts/lanzar_teleop_omni.sh`
 2. Portátil (fuera del contenedor): `scripts/lanzar_omni.sh` (levanta el contenedor si hace falta y lo
    cierra al terminar)
