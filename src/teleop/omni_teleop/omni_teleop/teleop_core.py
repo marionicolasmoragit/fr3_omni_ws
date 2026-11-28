@@ -422,6 +422,7 @@ class TeleopCore:
         self.state = State.WAIT_DATA
         self.require_release = True     # hay que ver el clutch suelto antes de enganchar
         self.button_pressed = False
+        self.button_seen = False        # aún no ha llegado ningún mensaje del botón
 
         self.omni_p = None
         self.omni_q = None
@@ -471,6 +472,7 @@ class TeleopCore:
 
     def update_button(self, pressed: bool, t: float) -> None:
         self.button_pressed = bool(pressed)
+        self.button_seen = True
 
     def update_measured(self, p_raw, q_raw, t: float) -> Optional[str]:
         p = as_vec3(p_raw)
@@ -580,7 +582,8 @@ class TeleopCore:
                           'suelta y pulsa el clutch')
 
         # 5) Clutch
-        if not self.button_pressed:
+        # Sin ningún mensaje del botón no se sabe si está suelto
+        if self.button_seen and not self.button_pressed:
             self.require_release = False
         if not status_ok:
             self.require_release = True

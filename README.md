@@ -51,4 +51,4 @@ colcon build --packages-select omni_teleop --symlink-install
 3. Armar, con la seta en la mano:
    `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
 
-Botones del Omni: `front` = clutch, `back` = abrir/cerrar pinza.
+Botones del Omni: `front` = clutch, `back` = abrir/cerrar pinza (solo con el gate armado).

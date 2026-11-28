@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Vigila la teleoperacion en el PC del robot. No mueve nada: solo avisa y DESARMA el gate.
 
+Comprueba:
+  - robot: reflejos, que lleguen datos, que no esten congelados y la calidad del control
+  - gate: que siga publicando su estado
+  - nodos del PC del robot: gate, fuerza, CRISP, pinza y boton de la pinza
+  - portatil: que omni_teleop este conectado y sus ordenes lleguen al gate
+
 Para no cargar el PC, los topics de 1 kHz no se escuchan siempre: cada 2 s se toma una
 muestra corta. Uso: vigilante_teleop.py <bringup.log>
 """
@@ -18,7 +24,10 @@ from std_srvs.srv import SetBool
 
 JOINTS = "/franka_robot_state_broadcaster/measured_joint_states"
 STATE = "/franka_robot_state_broadcaster/robot_state"
-NODES = ("teleop_gate", "wrench_feedback", "cartesian_impedance_controller", "franka_gripper")
+CRITICAL_NODES = ("teleop_gate", "wrench_feedback", "cartesian_impedance_controller")
+GRIPPER_NODES = ("franka_gripper", "gripper_button")
+LAPTOP_NODE = "omni_teleop"
+STATUS_TIMEOUT_S = 2.0     # el gate publica su estado a 10 Hz
 RATE_WARN, RATE_DISARM = 0.99, 0.95
 RED, YEL, GRN, END = "\033[1;31m", "\033[1;33m", "\033[1;32m", "\033[0m"
 
@@ -32,6 +41,7 @@ class Watchdog(Node):
         super().__init__("teleop_watchdog")
         self.log_path, self.log_pos, self.reflex = log_path, 0, False
         self.status = None
+        self.status_t = None
         self.armed = False
         self.alarms = {}
         self.low_rate = 0
@@ -40,6 +50,7 @@ class Watchdog(Node):
         self.create_subscription(String, "/teleop/status", self.on_status, 10)
 
     def on_status(self, msg):
+        self.status_t = time.monotonic()
         if msg.data != self.status:
             self.status = msg.data
             self.armed = msg.data.split(":")[0] in ("WAITING_INPUT", "TRACKING", "HOLD_TIMEOUT")
@@ -112,12 +123,24 @@ class Watchdog(Node):
             self.alarm("comunicacion", RATE_DISARM <= rate < RATE_WARN,
                        f"Comunicacion con el robot por debajo de {RATE_WARN} ({rate:.2f}). "
                        f"Carga: {os.getloadavg()[0]:.1f}", disarm=False)
+        self.spin_for(0.2)          # procesa estados pendientes antes de mirar su antiguedad
+        silent = (self.status_t is None
+                  or time.monotonic() - self.status_t > STATUS_TIMEOUT_S)
+        self.alarm("estado del gate", silent, "El gate no publica su estado.")
         present = set(self.get_node_names())
-        missing = [n for n in NODES if n not in present]
-        critical = [n for n in missing if n != "franka_gripper"]
+        critical = [n for n in CRITICAL_NODES if n not in present]
         self.alarm("nodos", bool(critical), f"Nodos caidos: {', '.join(critical)}")
-        self.alarm("pinza", "franka_gripper" in missing, "El nodo de la pinza se ha caido.",
-                   disarm=False)
+        gripper = [n for n in GRIPPER_NODES if n not in present]
+        self.alarm("pinza", bool(gripper),
+                   f"La pinza no funcionara. Nodos caidos: {', '.join(gripper)}", disarm=False)
+        # Portatil: solo avisa. Sin ordenes, el gate ya mantiene la pose por si mismo.
+        laptop_gone = LAPTOP_NODE not in present
+        self.alarm("portatil", laptop_gone,
+                   "No se ve omni_teleop: portatil sin lanzar o sin comunicacion.", disarm=False)
+        if not silent:              # sin estado del gate no se sabe si las ordenes llegan
+            self.alarm("ordenes del portatil", self.status == "HOLD_TIMEOUT",
+                       "Las ordenes del portatil han dejado de llegar: el robot mantiene la pose.",
+                       disarm=False)
 
 
 def main():

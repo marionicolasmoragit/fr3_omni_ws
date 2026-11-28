@@ -26,7 +26,7 @@ def make_core(**kw):
 class Sim:
     """Pequeño arnés: alimenta datos a 200 Hz y llama a step()."""
 
-    def __init__(self, core, t0=100.0):
+    def __init__(self, core, t0=100.0, button_msg=True):
         self.c = core
         self.t = t0
         self.omni_p = np.zeros(3)
@@ -37,6 +37,8 @@ class Sim:
         self.send_omni = True
         self.send_meas = True
         self.status = 'TRACKING'       # None = no llega /teleop/status
+        if button_msg:                 # el driver ya ha publicado el clutch suelto
+            self.c.update_button(False, t0)
 
     def tick(self, n=1):
         r = None
@@ -217,6 +219,17 @@ def test_clutch_already_pressed_at_start_requires_release():
     s.press()
     r = s.tick(5)
     assert r.state == State.HOLD
+    s.press(False)
+    s.tick()
+    s.press()
+    assert s.tick().state == State.ENGAGED
+
+
+def test_late_button_message_does_not_engage():
+    s = Sim(make_core(), button_msg=False)
+    s.tick(3)                                    # hay pose antes que botón
+    s.press()                                    # el primer mensaje llega ya pulsado
+    assert s.tick(3).state == State.HOLD
     s.press(False)
     s.tick()
     s.press()

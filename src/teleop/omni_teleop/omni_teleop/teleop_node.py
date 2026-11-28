@@ -350,6 +350,10 @@ class OmniTeleopNode(Node):
 
 
 def _raise_keyboard_interrupt(signum, frame):
+    # Solo cuenta la primera señal: una segunda (p. ej. Ctrl-C del terminal más la
+    # que reenvía ros2 launch) cortaría el envío de fuerza cero.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
     raise KeyboardInterrupt
 
 
