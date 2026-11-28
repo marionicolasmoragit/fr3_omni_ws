@@ -9,13 +9,13 @@
 # ultimo el contenedor.
 # No arma el gate: eso se hace a mano en el PC del robot.
 
-# >>> RELLENAR: comando con el que se lanza el driver del Omni dentro del contenedor <<<
+# Comando con el que se lanza el driver del Omni dentro del contenedor
 DRIVER_CMD="${DRIVER_CMD:-ros2 run sensable_phantom sensable_phantom}"
 
 CONTAINER="${CONTAINER:-fr3-teleop_container}"
-SERVICE="${SERVICE:-kinova-fr3}"                                  # servicio de docker compose
-# docker-compose.yml esta en la carpeta que contiene el workspace
-COMPOSE_YML="${COMPOSE_YML:-$(dirname "$(readlink -f "$0")")/../../docker-compose.yml}"
+SERVICE="${SERVICE:-omni}"                                        # servicio de docker compose
+COMPOSE_YML="${COMPOSE_YML:-$(dirname "$(readlink -f "$0")")/../docker/docker-compose.yml}"
+DRIVER_SETUP="${DRIVER_SETUP:-/teleoperacion/phantom/install/setup.bash}"   # en el contenedor
 WS="${WS:-/alumno/Phantom/fr3_omni_ws}"                                      # ruta DENTRO del contenedor
 PKG="${PKG:-$WS/src/teleop/omni_teleop}"
 CFG="$PKG/config/omni_teleop.yaml"
@@ -30,7 +30,7 @@ DOCKER=(docker)
 docker info >/dev/null 2>&1 || DOCKER=(sudo docker)
 
 # Entorno ROS (Jazzy) que se aplica a todo lo que corre dentro del contenedor
-ENV_CMD="source /opt/ros/jazzy/setup.bash; source $WS/install/setup.bash; \
+ENV_CMD="source /opt/ros/jazzy/setup.bash; source $DRIVER_SETUP; source $WS/install/setup.bash; \
 unset ROS_LOCALHOST_ONLY; export ROS_DOMAIN_ID=10 ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET \
 RMW_IMPLEMENTATION=rmw_fastrtps_cpp"
 inside() { "${DOCKER[@]}" exec "$CONTAINER" bash -c "$ENV_CMD; $1"; }
@@ -105,6 +105,8 @@ else
   info "    El contenedor ya estaba abierto: no lo cerrare al terminar"
 fi
 inside "test -f $CFG" || fail "No existe $CFG dentro del contenedor"
+inside "test -f $WS/install/setup.bash" \
+  || fail "Workspace sin compilar en el contenedor (ver README: colcon build --packages-select omni_teleop)"
 inside "pgrep -f '[o]mni_teleop_node' >/dev/null" && fail "Ya hay un omni_teleop_node corriendo en el contenedor"
 info "2/4 Contenedor en marcha"
 

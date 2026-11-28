@@ -1,0 +1,30 @@
+# Contenedor del Omni (portatil). Lo usa scripts/lanzar_omni.sh.
+#   docker compose -f docker/docker-compose.yml build      (una vez)
+name: fr3_omni
+
+services:
+  omni:
+    image: fr3-omni
+    build:
+      context: .
+    container_name: fr3-teleop_container
+    stdin_open: true
+    tty: true
+    privileged: true
+    network_mode: host
+    shm_size: 1g
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    environment:
+      - DISPLAY=${DISPLAY:-}
+      - ROS_DOMAIN_ID=10
+      - FASTRTPS_DEFAULT_PROFILES_FILE=/alumno/Phantom/fr3_omni_ws/docker/fastdds_udp.xml
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - /run/udev:/run/udev:rw
+      # La raiz del repositorio, este donde este en el equipo
+      - ..:/alumno/Phantom/fr3_omni_ws
+    devices:
+      # Omni por USB. Si aparece con otro nombre: OMNI_DEV=/dev/ttyACM1
+      - ${OMNI_DEV:-/dev/ttyACM0}:/dev/ttyACM0
