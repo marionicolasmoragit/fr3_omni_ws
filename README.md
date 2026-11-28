@@ -18,7 +18,7 @@ docs/          guías de instalación y de red (de sus respectivos autores)
 
 ## Instalar desde cero
 ```bash
-git clone https://github.com/<usuario>/fr3_omni_ws.git ~/fr3_omni_ws
+git clone https://github.com/marionicolasmoragit/fr3_omni_ws.git ~/fr3_omni_ws
 cd ~/fr3_omni_ws
 mkdir -p src && vcs import --recursive src < dependencies.repos
 source /opt/ros/humble/setup.bash
