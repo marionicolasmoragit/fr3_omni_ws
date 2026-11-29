@@ -45,7 +45,7 @@ class WrenchFeedback(Node):
         d("lpf_cutoff_hz", 20.0)
         d("haptic_deadband_n", 0.5)
         d("haptic_scale", 0.1)
-        d("haptic_max_force_n", 1.5)
+        d("haptic_max_force_n", 0.8)
         d("haptic_sign", 1.0)
         d("publish_torque", False)
         d("stale_timeout_s", 0.2)

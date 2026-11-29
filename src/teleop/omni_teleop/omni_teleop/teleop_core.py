@@ -24,8 +24,8 @@ import numpy as np
 EPS_NORM = 1e-6
 # Estados de /teleop/status en los que teleop_gate está ARMADO.
 GATE_ARMED_STATES = ('WAITING_INPUT', 'TRACKING', 'HOLD_TIMEOUT')
-# Fuerza pico del Geomagic Touch ~3.3 N (continua ~0.88 N). Tope duro que
-# ningún parámetro puede superar.
+# Fuerza pico del Geomagic Touch ~3.3 N (continua ~0.88 N). Protección fija del
+# dispositivo. El límite de uso se ajusta solo en wrench_feedback (PC del robot).
 HARD_MAX_FORCE_N = 3.3
 
 
@@ -250,7 +250,7 @@ class ForceRamp:
 
     Decisión de seguridad: las BAJADAS son instantáneas (quitar fuerza
     nunca es peligroso); solo la subida está limitada. La dirección no se
-    limita (con <=1.5 N y LPF de 20 Hz aguas arriba no hace falta).
+    limita (con la fuerza acotada y LPF de 20 Hz aguas arriba no hace falta).
     """
 
     def __init__(self, rise_rate_nps: float):
@@ -325,7 +325,6 @@ class TeleopParams:
     R_omni_to_base: np.ndarray = field(default_factory=lambda: np.eye(3))
     units_scale: float = 1.0                 # unidades del driver -> m
     ema_alpha: float = 1.0
-    max_force_to_omni_n: float = 1.5
     force_rise_rate_nps: float = 5.0
     haptic_sign: float = 1.0
     omni_timeout_s: float = 0.05
@@ -366,8 +365,6 @@ class TeleopParams:
             raise ValueError("orientation_mode debe ser 'fixed' o 'relative'")
         if not (0.0 < self.ema_alpha <= 1.0):
             raise ValueError('ema_alpha debe estar en (0, 1]')
-        if not (0.0 <= self.max_force_to_omni_n <= HARD_MAX_FORCE_N):
-            raise ValueError(f'max_force_to_omni_n debe estar en [0, {HARD_MAX_FORCE_N}]')
         if self.haptic_sign not in (1.0, -1.0, 1, -1):
             raise ValueError('haptic_sign debe ser +1 o -1')
         self.R_omni_to_base = validate_rotation_matrix(self.R_omni_to_base)
@@ -520,7 +517,7 @@ class TeleopCore:
     def force_from_wrench(self, f_base: np.ndarray) -> np.ndarray:
         """fr3_link0 -> marco del Omni (inversa del mapeo: R^T), signo y saturación."""
         f_omni = self.p.haptic_sign * (self.R.T @ f_base)
-        return saturate_norm(f_omni, self.p.max_force_to_omni_n)
+        return saturate_norm(f_omni, HARD_MAX_FORCE_N)
 
     # ------------------------------------------------------------ paso
     def step(self, now: float) -> StepResult:

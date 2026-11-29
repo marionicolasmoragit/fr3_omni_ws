@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from omni_teleop.teleop_core import (
+    HARD_MAX_FORCE_N,
     ForceRamp, PoseEma, PoseRateLimiter, State, TeleopCore, TeleopParams,
     matrix_to_quat, normalize_quat, quat_angle_between, quat_from_axis_angle,
     quat_mul, quat_to_matrix, rpy_to_matrix, saturate_norm, scale_rotation,
@@ -142,7 +143,7 @@ def test_ema():
 @pytest.mark.parametrize('kw', [
     dict(position_scale=0.0), dict(position_scale=float('nan')),
     dict(orientation_mode='abc'), dict(ema_alpha=1.5), dict(haptic_sign=0.5),
-    dict(max_force_to_omni_n=10.0), dict(omni_timeout_s=-1),
+    dict(omni_timeout_s=-1),
     dict(R_omni_to_base=np.diag([1, -1, 1])),
 ])
 def test_params_validation(kw):
@@ -354,14 +355,14 @@ def test_force_rotation_sign_and_gating():
 
 
 def test_force_saturation_and_ramp_in_core():
-    s = Sim(make_core(max_force_to_omni_n=1.5, force_rise_rate_nps=5.0))
+    s = Sim(make_core(force_rise_rate_nps=50.0))
     s.wrench = np.array([0.0, 0.0, 9.0])
     s.tick()
     s.press()
     mags = [np.linalg.norm(s.tick().force_omni) for _ in range(100)]
-    assert max(mags) <= 1.5 + 1e-12
-    assert np.all(np.diff([0.0] + mags) <= 5.0 * DT + 1e-9)
-    assert abs(mags[-1] - 1.5) < 1e-9
+    assert max(mags) <= HARD_MAX_FORCE_N + 1e-12
+    assert np.all(np.diff([0.0] + mags) <= 50.0 * DT + 1e-9)
+    assert abs(mags[-1] - HARD_MAX_FORCE_N) < 1e-9
 
 
 def test_wrench_timeout_zero_force():

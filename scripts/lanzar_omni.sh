@@ -134,7 +134,7 @@ fi
 
 # --- 4. Teleoperacion ---
 info "4/4 Lanzando omni_teleop"
-inside "grep -E 'position_scale|force_output_enabled|max_force_to_omni_n|haptic_sign' $CFG"
+inside "grep -E 'position_scale|force_output_enabled|haptic_sign' $CFG"
 start_inside omni_teleop "ros2 launch omni_teleop omni_teleop.launch.py config:=$CFG"
 STARTED+=(omni_teleop)
 sleep 3

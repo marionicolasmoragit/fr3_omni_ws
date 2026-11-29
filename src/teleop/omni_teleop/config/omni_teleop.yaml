@@ -47,7 +47,7 @@ omni_teleop:
     ema_alpha: 1.0                             # 1.0 = sin filtro; 0.3 = más suave (más retraso)
 
     # ---------------- Fuerza al Omni ----------------
-    max_force_to_omni_n: 0.8                   # tope de código 3.3 N; continuo del Touch ~0.88 N
+    # La fuerza máxima se ajusta en el PC del robot: haptic_max_force_n (support_nodes.yaml)
     force_rise_rate_nps: 5.0
     haptic_sign: -1.0                           # [VERIFICAR] +1 / -1
 

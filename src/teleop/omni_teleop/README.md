@@ -84,7 +84,7 @@ Para parar: suelta el clutch, desarma el gate y haz Ctrl-C en el nodo. Al cerrar
 | Objetivo a > 5 cm o > 20° de la pose medida (gate desarmado, robot bloqueado…) | Igual que el caso anterior. Así se evita que, al armar el gate, el robot se arrastre hacia un objetivo lejano |
 | NaN/inf, cuaternión de norma ~0, posición del Omni > 0.5 m (típico de mm sin escalar) | Dato rechazado (cuenta como dato no recibido) |
 | Más de un publicador en `/teleop/target_pose_raw` | Deja de publicar objetivo y fuerza hasta reiniciar (se comprueba cada 1 s) |
-| Fuerza | Se envía solo en `ENGAGED` y con wrench ≤ 0.2 s. Saturada a 1.5 N. La subida está limitada a 5 N/s y la bajada es instantánea |
+| Fuerza | Se envía solo en `ENGAGED` y con wrench ≤ 0.2 s. La fuerza máxima la fija `wrench_feedback` (`haptic_max_force_n`, 0.8 N). La subida está limitada a 5 N/s y la bajada es instantánea |
 | Cambio de parámetros en caliente | Se rechaza. Hay que reiniciar el nodo |
 
 Además, el objetivo publicado pasa por un limitador local de 0.10 m/s y 0.5 rad/s, igual que el del gate. Es la primera barrera; el gate es la segunda.
@@ -111,7 +111,7 @@ Criterio: si el robot empuja hacia abajo sobre el fantoma, el fantoma empuja al 
 3. Abre dos terminales: `ros2 topic echo /teleop/haptic_wrench` y `ros2 topic echo /omni_teleop/force_preview`.
 4. Empuja suavemente a mano el efector **hacia arriba (+z de fr3_link0)**, con unos 5–8 N. La zona muerta y la escala 0.1 hacen que salgan unos 0.3–0.8 N. Puede saltar el vigilante de 10 N: con el gate desarmado no pasa nada.
 5. `force_preview` debe apuntar en la dirección del Omni que, según el punto 5 de la sección anterior, mueve el robot hacia +z. Si apunta al revés, pon `haptic_sign: -1.0` (siempre con decimal). Repite el empuje en ±x y ±y.
-6. Siguiente paso: `force_output_enabled: true` y `max_force_to_omni_n: 0.3`. Con el gate todavía desarmado, sujeta el stylus con firmeza, pulsa el clutch y repite el empuje: debes notarlo en el sentido correcto. Después sube a 0.8 y por último a 1.5 N. El Touch da unos 0.88 N en continuo; por encima de eso, la fuerza es solo pico.
+6. Siguiente paso: `force_output_enabled: true` y, en el PC del robot, `haptic_max_force_n: 0.3` (`support_nodes.yaml`). Con el gate todavía desarmado, sujeta el stylus con firmeza, pulsa el clutch y repite el empuje: debes notarlo en el sentido correcto. Después sube a 0.8 N. El Touch da unos 0.88 N en continuo; por encima de eso, la fuerza es solo pico.
 
 ## 6. Checklist de seguridad antes de tocar el robot (y antes de una persona)
 
@@ -131,7 +131,7 @@ Criterio: si el robot empuja hacia abajo sobre el fantoma, el fantoma empuja al 
 
 ## 7. SUPUESTOS y COSAS A VERIFICAR (de más a menos riesgo)
 
-1. **Qué hace el driver si dejan de llegar mensajes de fuerza.** Si mantiene la última fuerza, un cuelgue o un `kill -9` del nodo la dejaría aplicada. Como mucho serían 1.5 N, pero sin control. El nodo envía ceros al cerrar con Ctrl-C o SIGTERM; no puede hacerlo ante SIGKILL o un fallo de segmentación. Si el driver no tiene watchdog, conviene añadirlo en el driver.
+1. **Qué hace el driver si dejan de llegar mensajes de fuerza.** Si mantiene la última fuerza, un cuelgue o un `kill -9` del nodo la dejaría aplicada. Sería como mucho el límite de `wrench_feedback`, pero sin control. El nodo envía ceros al cerrar con Ctrl-C o SIGTERM; no puede hacerlo ante SIGKILL o un fallo de segmentación. Si el driver no tiene watchdog, conviene añadirlo en el driver.
 2. **Signo de la fuerza (`haptic_sign`)** y convención de `wrench_feedback`: ¿publica la fuerza del entorno sobre el robot o la del robot sobre el entorno? Se comprueba con la sección 5.
 3. **Rotación Omni→`fr3_link0`.** La identidad por defecto es casi seguro incorrecta para un manejo intuitivo. En el YAML hay un ejemplo **no verificado** para la convención OpenHaptics.
 4. **Unidades de `measured_cp`** (m o mm). Existe la comprobación de plausibilidad (> 0.5 m ⇒ rechazo), pero no detecta, por ejemplo, cm.
@@ -175,7 +175,6 @@ Todos los valores numéricos van con decimal (`-1.0`, no `-1`). Si no, ROS 2 rec
 | `units_scale` | 1.0 | Unidades del driver → m (mm: 0.001) |
 | `omni_max_abs_position_m` | 0.5 | Plausibilidad de la pose del Omni |
 | `ema_alpha` | 1.0 | Filtro EMA (1 = sin filtro) |
-| `max_force_to_omni_n` | 1.5 | Saturación (tope fijo de 3.3 N en el código) |
 | `force_rise_rate_nps` | 5.0 | Rampa de subida |
 | `haptic_sign` | 1.0 | ±1.0 [VERIFICAR] |
 | `omni_timeout_s` / `measured_timeout_s` / `wrench_timeout_s` | 0.05 / 0.3 / 0.2 | Frescura de los datos |

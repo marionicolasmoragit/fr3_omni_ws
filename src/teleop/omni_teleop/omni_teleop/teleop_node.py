@@ -70,7 +70,6 @@ class OmniTeleopNode(Node):
             position_scale=P['position_scale'], rot_scale=P['rot_scale'],
             orientation_mode=P['orientation_mode'], R_omni_to_base=R,
             units_scale=P['units_scale'], ema_alpha=P['ema_alpha'],
-            max_force_to_omni_n=P['max_force_to_omni_n'],
             force_rise_rate_nps=P['force_rise_rate_nps'],
             haptic_sign=P['haptic_sign'],
             omni_timeout_s=P['omni_timeout_s'],
@@ -175,7 +174,6 @@ class OmniTeleopNode(Node):
             'units_scale': 1.0,
             'ema_alpha': 1.0,
             # fuerza
-            'max_force_to_omni_n': 1.5,
             'force_rise_rate_nps': 5.0,
             'haptic_sign': 1.0,
             # seguridad

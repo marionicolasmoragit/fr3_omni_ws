@@ -5,7 +5,7 @@ Comprueba:
   - robot: reflejos, que lleguen datos, que no esten congelados y la calidad del control
   - gate: que siga publicando su estado
   - nodos del PC del robot: gate, fuerza, CRISP, pinza y boton de la pinza
-  - portatil: que omni_teleop este conectado y sus ordenes lleguen al gate
+  - portatil: que omni_teleop este conectado (las ordenes cortadas las gestiona el gate)
 
 Para no cargar el PC, los topics de 1 kHz no se escuchan siempre: cada 2 s se toma una
 muestra corta. Uso: vigilante_teleop.py <bringup.log>
@@ -137,10 +137,6 @@ class Watchdog(Node):
         laptop_gone = LAPTOP_NODE not in present
         self.alarm("portatil", laptop_gone,
                    "No se ve omni_teleop: portatil sin lanzar o sin comunicacion.", disarm=False)
-        if not silent:              # sin estado del gate no se sabe si las ordenes llegan
-            self.alarm("ordenes del portatil", self.status == "HOLD_TIMEOUT",
-                       "Las ordenes del portatil han dejado de llegar: el robot mantiene la pose.",
-                       disarm=False)
 
 
 def main():
