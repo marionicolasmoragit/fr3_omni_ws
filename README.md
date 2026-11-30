@@ -3,6 +3,8 @@
 PC del robot: Ubuntu 22.04, ROS 2 Humble, kernel RT. Portátil: driver del Omni y teleoperación
 en un contenedor Jazzy.
 
+Esquema de comunicación entre nodos: [`docs/arquitectura.md`](docs/arquitectura.md).
+
 ## Estructura
 ```
 src/franka/    libfranka, franka_ros2, franka_description

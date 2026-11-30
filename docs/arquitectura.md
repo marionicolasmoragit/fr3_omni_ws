@@ -1,0 +1,57 @@
+# Comunicación entre nodos
+
+## Vista general
+
+```
+ PORTÁTIL (contenedor, ROS 2 Jazzy)          │  PC DEL ROBOT (ROS 2 Humble, tiempo real)
+                                             │
+  ┌──────────────────┐                       │
+  │ sensable_phantom │  driver del Omni      │
+  └──┬───────────▲───┘                       │
+     │ ① pose    │ ② fuerza                  │
+     │   botones │                           │
+  ┌──▼───────────┴───┐   ③ objetivo          │   ┌──────────────┐  ⑥ /target_pose  ┌───────┐  par   ┌─────┐
+  │                  │───────────────────────┼──►│              │─────────────────►│ CRISP │───────►│ FR3 │
+  │   omni_teleop    │   ④ pose real, estado │   │ teleop_gate  │                  └───────┘ 1 kHz  └──┬──┘
+  │                  │◄──────────────────────┼───│              │◄── TF (pose) ────────────────────────┤
+  │                  │                       │   └──────▲───────┘                                      │
+  │                  │   ⑤ fuerza háptica    │          │ ⑦ fuerza de contacto                         │
+  │                  │◄──────────────────────┼───┌──────┴──────────┐ ⑧ fuerza estimada                 │
+  │                  │                       │   │ wrench_feedback │◄──────────────────────────────────┤
+  │                  │                       │   └─────────────────┘                                   │
+  │                  │   ⑨ orden de pinza    │   ┌────────────────┐  ⑩ acciones   ┌────────────────┐   │
+  │                  │───────────────────────┼──►│ gripper_button │──────────────►│ franka_gripper │───┘
+  └──────────────────┘                       │   └───────▲────────┘               └────────────────┘
+                                             │           │ estado del gate
+                                             │   ┌───────┴──────────┐
+                                             │   │ teleop_watchdog  │──► desarma el gate si algo falla
+                                             │   └──────────────────┘    (vigilante)
+```
+
+## Qué viaja por cada flecha
+
+| Nº | Topic o acción | De → a |
+|---|---|---|
+| ① | `/arm/measured_cp`, `/arm/front`, `/arm/back` | `sensable_phantom` → `omni_teleop` |
+| ② | `/arm/servo_cf` | `omni_teleop` → `sensable_phantom` |
+| ③ | `/teleop/target_pose_raw` | `omni_teleop` → `teleop_gate` |
+| ④ | `/teleop/measured_pose`, `/teleop/status` | `teleop_gate` → `omni_teleop` |
+| ⑤ | `/teleop/haptic_wrench` | `wrench_feedback` → `omni_teleop` |
+| ⑥ | `/target_pose` | `teleop_gate` → CRISP |
+| ⑦ | `/teleop/contact_wrench` | `wrench_feedback` → `teleop_gate` |
+| ⑧ | `/franka_robot_state_broadcaster/external_wrench_in_base_frame` | Franka → `wrench_feedback` |
+| ⑨ | `/teleop/gripper_toggle` | `omni_teleop` → `gripper_button` |
+| ⑩ | `/franka_gripper/grasp`, `/franka_gripper/move` | `gripper_button` → `franka_gripper` |
+
+## Conexiones que no aparecen en el dibujo
+
+- `/teleop/status` lo escuchan también `gripper_button` y el vigilante.
+- Armar y desarmar: servicio `/teleop_gate/enable`. Lo llama el operador; el vigilante solo lo usa
+  para desarmar.
+- Poner a cero la fuerza: servicio `/wrench_feedback/zero_bias`, al arrancar.
+- El vigilante (`scripts/vigilante_teleop.py`) lee además las articulaciones y el estado del robot,
+  el registro del arranque, la lista de nodos y si alguien publica ③.
+- `gripper_button` lee la anchura de la pinza en `/franka_gripper/joint_states`.
+
+Los dos ordenadores se comunican por cable (`192.168.10.x`, dominio ROS 10). Entre ellos solo hacen
+falta ③, ④, ⑤ y ⑨.
