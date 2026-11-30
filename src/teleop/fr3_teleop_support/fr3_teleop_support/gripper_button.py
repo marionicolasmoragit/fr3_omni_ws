@@ -1,15 +1,16 @@
-"""Abre/cierra la pinza Franka con el boton 'back' del Omni (cada pulsacion alterna).
+"""Abre/cierra la pinza Franka cuando omni_teleop lo ordena (cada orden alterna).
 
 Corre en el PC del robot (necesita franka_msgs). Lo lanza teleop_support.launch.py:
     ros2 run fr3_teleop_support gripper_button
-Parametros (config/support_nodes.yaml): button_topic, force_n, open_width_m, speed_mps
+Parametros (config/support_nodes.yaml): command_topic, force_n, open_width_m, speed_mps
 
+- Los botones los interpreta omni_teleop: el boton 'back' pide mover la pinza al
+  soltarlo, salvo que se use junto al clutch para cambiar de modo.
 - Solo mueve la pinza con el gate ARMADO (estado reciente en /teleop/status).
-  Las pulsaciones con el gate desarmado se descartan, no quedan pendientes.
-- Solo actua en el flanco de pulsacion y las ignora mientras la pinza se mueve.
-  Si una orden no responde en un tiempo limite, se abandona y se puede reintentar.
-- Al arrancar no mueve nada (hay que ver antes el boton suelto). Si la pinza
-  esta abierta, la 1a pulsacion cierra.
+  Las ordenes con el gate desarmado se descartan, no quedan pendientes.
+- Ignora ordenes mientras la pinza se mueve. Si una orden no responde en un tiempo
+  limite, se abandona y se puede reintentar.
+- Al arrancar no mueve nada. Si la pinza esta abierta, la 1a orden cierra.
 - Cierra con 'grasp' a fuerza limitada y acepta cualquier anchura de objeto.
 """
 import time
@@ -18,8 +19,8 @@ import rclpy
 from franka_msgs.action import Grasp, Move
 from rclpy.action import ActionClient
 from rclpy.node import Node
-from sensor_msgs.msg import JointState, Joy
-from std_msgs.msg import String
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Empty, String
 
 MAX_WIDTH = 0.08
 MAX_FORCE = 40.0
@@ -32,7 +33,7 @@ class GripperButton(Node):
     def __init__(self):
         super().__init__("gripper_button")
         d = self.declare_parameter
-        d("button_topic", "/arm/back")
+        d("command_topic", "/teleop/gripper_toggle")
         d("force_n", 20.0)
         d("open_width_m", 0.078)
         d("speed_mps", 0.05)
@@ -45,7 +46,6 @@ class GripperButton(Node):
         self.move = ActionClient(self, Move, "/franka_gripper/move")
         self.width = None
         self.closed = None          # se decide con la anchura inicial
-        self.prev = None            # None: aun no se ha visto el boton
         self.busy = False
         self.busy_since = 0.0
         self.order = 0              # identifica la orden en curso
@@ -54,9 +54,9 @@ class GripperButton(Node):
         self.status_t = None
         self.create_subscription(String, "/teleop/status", self.on_status, 10)
         self.create_subscription(JointState, "/franka_gripper/joint_states", self.on_joints, 10)
-        self.create_subscription(Joy, gp("button_topic"), self.on_button, 10)
+        self.create_subscription(Empty, gp("command_topic"), self.on_command, 10)
         self.get_logger().info(
-            f"Boton {gp('button_topic')}: alterna pinza. Fuerza {self.force:.0f} N")
+            f"Ordenes en {gp('command_topic')}: alterna pinza. Fuerza {self.force:.0f} N")
 
     def on_status(self, msg):
         self.armed = msg.data.split(":", 1)[0] in ARMED_STATES
@@ -72,21 +72,16 @@ class GripperButton(Node):
             if self.closed is None:
                 self.closed = self.width < 0.5 * self.open_width
 
-    def on_button(self, msg):
-        pressed = bool(msg.buttons and msg.buttons[0] == 1)
-        rising = pressed and self.prev is False
-        self.prev = pressed
-        if not rising:
-            return
+    def on_command(self, _msg):
         if not self.gate_armed():
-            self.get_logger().warn("Gate no armado: pulsacion ignorada")
+            self.get_logger().warn("Gate no armado: orden ignorada")
             return
         if self.busy and time.monotonic() - self.busy_since > self.timeout:
             self.get_logger().error(
                 f"La orden anterior no ha respondido en {self.timeout:.0f} s: se abandona")
             self.busy = False
         if self.busy:
-            self.get_logger().warn("Pinza en movimiento: pulsacion ignorada")
+            self.get_logger().warn("Pinza en movimiento: orden ignorada")
             return
         if self.closed is None:
             self.get_logger().warn("Sin estado de la pinza (/franka_gripper/joint_states)")
@@ -126,7 +121,7 @@ class GripperButton(Node):
             return
         self.busy = False
         res = future.result().result
-        # Aunque el agarre 'falle', la pinza se ha movido: la siguiente pulsacion hace lo contrario
+        # Aunque el agarre 'falle', la pinza se ha movido: la siguiente orden hace lo contrario
         self.closed = target_closed
         width = "?" if self.width is None else f"{1000 * self.width:.0f} mm"
         if res.success:

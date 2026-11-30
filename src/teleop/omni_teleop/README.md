@@ -69,6 +69,19 @@ Para el contenedor:
 
 Para parar: suelta el clutch, desarma el gate y haz Ctrl-C en el nodo. Al cerrar, el nodo envía 10 ceros de fuerza al Omni.
 
+## Botones y modos
+
+| Acción | Resultado |
+|---|---|
+| `front` (clutch) | engancha mientras está pulsado |
+| soltar `back` sin haber tocado `front` | ordena abrir/cerrar la pinza (`gripper_topic`) |
+| `front` y `back` a la vez | cambia entre modo fino y grueso; desengancha hasta soltar y volver a pulsar |
+
+El modo fino usa `fine_position_scale`, `fine_rot_scale` y `fine_max_lin_speed_mps`; el grueso,
+`position_scale`, `rot_scale` y `max_lin_speed_mps`. El nodo arranca según `start_fine` y muestra el
+modo en el log. Como el driver solo publica los botones cuando cambian, la primera pulsación de `back`
+tras arrancar no mueve la pinza.
+
 ## 3. Comportamiento del nodo y decisiones de seguridad
 
 | Situación | Qué hace el nodo |

@@ -73,4 +73,8 @@ llamado `arm`, por eso se copia `Default Device`. La configuración se guarda en
 3. Armar, con la seta en la mano:
    `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
 
-Botones del Omni: `front` = clutch, `back` = abrir/cerrar pinza (solo con el gate armado).
+Botones del Omni:
+- `front` = clutch.
+- `back` = abrir/cerrar pinza. Actúa **al soltar**, solo con el gate armado.
+- **Los dos a la vez** = cambiar entre modo **fino** (al arrancar) y **grueso**. Después suelta los dos
+  y pulsa el clutch. Escalas y velocidad de cada modo en `omni_teleop.yaml`.

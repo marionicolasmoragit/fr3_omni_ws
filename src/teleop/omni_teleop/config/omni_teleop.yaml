@@ -15,6 +15,8 @@ omni_teleop:
     button_index: 0                            # índice en Joy.buttons
     button_invert: false
     button_qos_reliable: true                  # false si el driver publica el botón BEST_EFFORT
+    omni_back_topic: /arm/back                 # pinza (al soltar) y, junto a front, cambio de modo
+    gripper_topic: /teleop/gripper_toggle      # orden a la pinza (PC del robot)
     omni_force_topic: /arm/servo_cf            # [VERIFICAR] nombre
     omni_force_msg_type: WrenchStamped         # [VERIFICAR] WrenchStamped | Wrench | Vector3Stamped
     omni_force_frame_id: ""                    # frame_id de la fuerza, si el driver lo exige
@@ -30,8 +32,13 @@ omni_teleop:
     publish_rate_hz: 200.0
 
     # ---------------- Mapeo ----------------
-    position_scale: 1.0                        # subir poco a poco tras probar
-    rot_scale: 1.0                             # solo en orientation_mode: relative
+    position_scale: 1.0                        # modo GRUESO
+    rot_scale: 1.0                             # modo GRUESO (solo en orientation_mode: relative)
+    # Pulsar front y back A LA VEZ cambia entre modo fino y grueso
+    start_fine: true                           # arrancar en modo fino
+    fine_position_scale: 0.3
+    fine_rot_scale: 0.4
+    fine_max_lin_speed_mps: 0.05
     orientation_mode: relative                    # fixed | relative
     # Rotación Omni -> fr3_link0 (v_base = R · v_omni). [VERIFICAR] depende de
     # cómo estén colocados el Omni y el operador respecto al robot.
@@ -44,7 +51,7 @@ omni_teleop:
     #   omni_to_base_mode: matrix
     #   omni_to_base_matrix: [0.0, 0.0, -1.0,  -1.0, 0.0, 0.0,  0.0, 1.0, 0.0]
     omni_to_base_matrix: [1.0, 0.0, 0.0,  0.0, 1.0, 0.0,  0.0, 0.0, 1.0]   # fila a fila
-    ema_alpha: 1.0                             # 1.0 = sin filtro; 0.3 = más suave (más retraso)
+    ema_alpha: 0.05                            # 1.0 = sin filtro; 0.05 = suavizado de ~40 ms
 
     # ---------------- Fuerza al Omni ----------------
     # La fuerza máxima se ajusta en el PC del robot: haptic_max_force_n (support_nodes.yaml)
@@ -62,7 +69,7 @@ omni_teleop:
     status_timeout_s: 0.5                      # sin /teleop/status no se engancha
     reindex_keep_m: 0.02                       # al enganchar, partir del último objetivo
     reindex_keep_rad: 0.175                    # si está así de cerca de la pose medida
-    max_lin_speed_mps: 0.10                    # igual que el limite del gate
+    max_lin_speed_mps: 0.10                    # modo GRUESO; igual que el limite del gate
     max_ang_speed_radps: 0.5
     check_single_publisher: true
     shutdown_zero_count: 10

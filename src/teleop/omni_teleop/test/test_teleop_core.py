@@ -492,3 +492,87 @@ def test_reengage_far_target_uses_measured():
     s.press()
     r = s.tick()
     assert r.state == State.ENGAGED and np.allclose(r.target_p, P_ROBOT)
+
+
+# ---------------------------------------------------------------- modos y botones
+def mode_sim(**kw):
+    s = Sim(make_core(start_fine=True, position_scale=1.0, fine_position_scale=0.2, **kw))
+    s.c.update_back(False, s.t)
+    s.tick()
+    return s
+
+
+def back(s, v):
+    return s.c.update_back(v, s.t)
+
+
+def test_back_moves_gripper_only_on_release():
+    s = mode_sim()
+    assert back(s, True) is False
+    assert back(s, False) is True
+    assert s.c.fine
+
+
+def test_first_back_message_pressed_does_not_move_gripper():
+    s = Sim(make_core())
+    assert s.c.update_back(True, s.t) is False
+    assert s.c.update_back(False, s.t) is False
+
+
+@pytest.mark.parametrize('order', ['front_first', 'back_first'])
+def test_chord_toggles_mode_once_without_gripper(order):
+    s = mode_sim()
+    if order == 'front_first':
+        s.press()
+        s.tick()
+        back(s, True)
+    else:
+        back(s, True)
+        s.press()
+    r = s.tick(5)
+    assert not s.c.fine and r.state == State.HOLD
+    s.press(False)
+    s.press()                                    # re-pulsar sin soltar back no vuelve a cambiar...
+    assert not s.c.fine
+    s.press(False)
+    assert back(s, False) is False               # ...ni mueve la pinza
+    assert back(s, True) is False and back(s, False) is True
+
+
+def test_chord_while_engaged_does_not_jump():
+    s = mode_sim()
+    s.press()
+    s.tick()
+    s.omni_p = np.array([0.05, 0, 0])
+    before = s.tick().target_p
+    s.meas_p = before.copy()
+    back(s, True)
+    r = s.tick(3)
+    assert r.state == State.HOLD and np.allclose(r.target_p, before)
+    s.press(False)
+    back(s, False)
+    s.tick()
+    s.press()
+    assert np.allclose(s.tick().target_p, before)   # reindexa: sin salto
+
+
+@pytest.mark.parametrize('fine,scale', [(True, 0.2), (False, 1.0)])
+def test_mode_sets_position_scale(fine, scale):
+    s = Sim(make_core(start_fine=fine, position_scale=1.0, fine_position_scale=0.2,
+                      fine_max_lin_speed_mps=100.0))
+    s.tick()
+    s.press()
+    s.tick()
+    s.omni_p = np.array([0.02, 0, 0])
+    r = s.tick()
+    assert np.allclose(r.target_p, P_ROBOT + [0.02 * scale, 0, 0])
+
+
+def test_mode_sets_speed_limit():
+    c = TeleopCore(TeleopParams(start_fine=True, fine_max_lin_speed_mps=0.02,
+                                max_lin_speed_mps=0.08))
+    assert c.limiter.v == 0.02
+    c.update_button(True, 1.0)
+    c.update_back(True, 1.0)
+    assert c.limiter.v == 0.08
+

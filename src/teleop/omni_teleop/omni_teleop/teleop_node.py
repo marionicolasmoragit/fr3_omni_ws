@@ -20,7 +20,7 @@ from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from rclpy.qos import (DurabilityPolicy, HistoryPolicy, QoSProfile,
                        ReliabilityPolicy)
-from std_msgs.msg import String
+from std_msgs.msg import Empty, String
 
 from omni_teleop import msg_adapters as ma
 from omni_teleop.teleop_core import TeleopCore, TeleopParams, rpy_to_matrix
@@ -85,6 +85,10 @@ class OmniTeleopNode(Node):
             status_timeout_s=P['status_timeout_s'],
             reindex_keep_m=P['reindex_keep_m'],
             reindex_keep_rad=P['reindex_keep_rad'],
+            fine_position_scale=P['fine_position_scale'],
+            fine_rot_scale=P['fine_rot_scale'],
+            fine_max_lin_speed_mps=P['fine_max_lin_speed_mps'],
+            start_fine=P['start_fine'],
         )
         self.core = TeleopCore(params)   # valida y lanza ValueError si algo no cuadra
 
@@ -102,11 +106,17 @@ class OmniTeleopNode(Node):
         self.pub_preview = self.create_publisher(Vector3Stamped, P['force_preview_topic'],
                                                  QOS_FORCE)
 
+        self.pub_gripper = self.create_publisher(Empty, P['gripper_topic'], 10)
+
         # ---- suscripciones (callbacks mínimos: guardar y volver)
         self.create_subscription(ma.pose_class(P['omni_pose_msg_type']),
                                  P['omni_pose_topic'], self._on_omni_pose, QOS_LATEST)
         self.create_subscription(ma.button_class(P['button_msg_type']),
                                  P['omni_button_topic'], self._on_button,
+                                 QOS_BUTTON_RELIABLE if P['button_qos_reliable']
+                                 else QOS_BUTTON_BE)
+        self.create_subscription(ma.button_class(P['button_msg_type']),
+                                 P['omni_back_topic'], self._on_back,
                                  QOS_BUTTON_RELIABLE if P['button_qos_reliable']
                                  else QOS_BUTTON_BE)
         self.create_subscription(PoseStamped, P['measured_topic'], self._on_measured,
@@ -133,7 +143,8 @@ class OmniTeleopNode(Node):
         self.create_timer(P['log_period_s'], self._log_stats)
 
         self.get_logger().info(
-            f'omni_teleop listo: {P["publish_rate_hz"]:.0f} Hz, escala={P["position_scale"]}, '
+            f'omni_teleop listo: {P["publish_rate_hz"]:.0f} Hz, modo {self.core.mode_name}, '
+            f'escala fino={P["fine_position_scale"]}/grueso={P["position_scale"]}, '
             f'orientación={P["orientation_mode"]}, R_omni->base=\n{np.round(R, 3)}')
         if self.pub_force is None:
             self.get_logger().warn(
@@ -152,6 +163,8 @@ class OmniTeleopNode(Node):
             'button_index': 0,
             'button_invert': False,
             'button_qos_reliable': True,
+            'omni_back_topic': '/arm/back',
+            'gripper_topic': '/teleop/gripper_toggle',
             'omni_force_topic': '/arm/servo_cf',
             'omni_force_msg_type': 'WrenchStamped',
             'omni_force_frame_id': '',
@@ -168,6 +181,10 @@ class OmniTeleopNode(Node):
             'position_scale': 0.3,
             'rot_scale': 0.5,
             'orientation_mode': 'fixed',
+            'fine_position_scale': 0.3,
+            'fine_rot_scale': 0.4,
+            'fine_max_lin_speed_mps': 0.05,
+            'start_fine': True,
             'omni_to_base_mode': 'rpy',
             'omni_to_base_rpy': [0.0, 0.0, 0.0],
             'omni_to_base_matrix': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
@@ -230,6 +247,19 @@ class OmniTeleopNode(Node):
         self._button_seen = True
         self.core.update_button(pressed, time.monotonic())
 
+    def _on_back(self, msg):
+        pressed = ma.button_from_msg(msg, self.cfg['button_index'])
+        if pressed is None:
+            self.get_logger().warn(
+                f'El mensaje del segundo botón no tiene índice {self.cfg["button_index"]}',
+                throttle_duration_sec=2.0)
+            return
+        if self.cfg['button_invert']:
+            pressed = not pressed
+        if self.core.update_back(pressed, time.monotonic()) and not self._inhibited:
+            self.pub_gripper.publish(Empty())    # el gate decide en el robot si está armado
+            self.get_logger().info('Pinza: orden de abrir/cerrar enviada')
+
     def _on_measured(self, msg):
         self.n['meas'] += 1
         if msg.header.frame_id != self.cfg['robot_base_frame']:
@@ -271,7 +301,7 @@ class OmniTeleopNode(Node):
         res = self.core.step(now)
         for ev in res.events:
             # Eventos normales (clutch, recuperación) a INFO; el resto a WARN.
-            if ev.startswith(('Clutch', 'Datos frescos', 'Gate armado')):
+            if ev.startswith(('Clutch', 'Datos frescos', 'Gate armado', 'Modo')):
                 self.get_logger().info(ev)
             else:
                 self.get_logger().warn(ev)
@@ -319,7 +349,7 @@ class OmniTeleopNode(Node):
         self._t_stats = now
         rates = {k: v / dt for k, v in self.n.items() if k != 'rej'}
         self.get_logger().info(
-            f'[{self.core.state.value}] in: omni {rates["omni"]:.0f} Hz, measured '
+            f'[{self.core.state.value}] [{self.core.mode_name}] in: omni {rates["omni"]:.0f} Hz, measured '
             f'{rates["meas"]:.0f} Hz, wrench {rates["wrench"]:.0f} Hz, botón '
             f'{self.n["button"]} msgs | out: objetivo {rates["tx"]:.0f} Hz, fuerza '
             f'{rates["force_tx"]:.0f} Hz | '

@@ -34,9 +34,9 @@ cartesian_impedance_controller:
       k_pos_x: 200.0
       k_pos_y: 200.0
       k_pos_z: 200.0
-      k_rot_x: 10.0
-      k_rot_y: 10.0
-      k_rot_z: 10.0
+      k_rot_x: 20.0
+      k_rot_y: 20.0
+      k_rot_z: 20.0
       error_clip:
         x: 0.03
         y: 0.03

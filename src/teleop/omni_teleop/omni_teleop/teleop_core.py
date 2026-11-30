@@ -341,6 +341,11 @@ class TeleopParams:
     status_timeout_s: float = 0.5            # frescura de /teleop/status
     reindex_keep_m: float = 0.02             # al enganchar, conservar el último objetivo
     reindex_keep_rad: float = 0.175          # si está así de cerca de la pose medida
+    # Modo fino. El modo grueso usa position_scale, rot_scale y max_lin_speed_mps
+    fine_position_scale: float = 0.3
+    fine_rot_scale: float = 0.4
+    fine_max_lin_speed_mps: float = 0.05
+    start_fine: bool = False                 # modo al arrancar
 
     def validate(self) -> None:
         def pos(name):
@@ -352,7 +357,7 @@ class TeleopParams:
                   'measured_jump_rad', 'max_divergence_m', 'max_divergence_rad',
                   'max_lin_speed_mps', 'max_ang_speed_radps',
                   'omni_max_abs_position_m', 'force_rise_rate_nps', 'max_dt_s',
-                  'status_timeout_s'):
+                  'status_timeout_s', 'fine_position_scale', 'fine_max_lin_speed_mps'):
             pos(n)
         for n, top in (('reindex_keep_m', self.max_divergence_m),
                        ('reindex_keep_rad', self.max_divergence_rad)):
@@ -361,6 +366,8 @@ class TeleopParams:
                 raise ValueError(f'{n} debe estar en [0, {top}] (es {v})')
         if not (math.isfinite(self.rot_scale) and self.rot_scale >= 0):
             raise ValueError('rot_scale debe ser >= 0')
+        if not (math.isfinite(self.fine_rot_scale) and self.fine_rot_scale >= 0):
+            raise ValueError('fine_rot_scale debe ser >= 0')
         if self.orientation_mode not in ('fixed', 'relative'):
             raise ValueError("orientation_mode debe ser 'fixed' o 'relative'")
         if not (0.0 < self.ema_alpha <= 1.0):
@@ -420,6 +427,12 @@ class TeleopCore:
         self.require_release = True     # hay que ver el clutch suelto antes de enganchar
         self.button_pressed = False
         self.button_seen = False        # aún no ha llegado ningún mensaje del botón
+        self.back_pressed: Optional[bool] = None   # segundo botón; None = sin mensajes
+        self._back_for_gripper = False  # la pulsación en curso puede mover la pinza
+        self._chord_done = False        # ya se cambió de modo en esta pulsación
+        self._events: List[str] = []    # avisos pendientes para el siguiente step()
+        self.fine = bool(params.start_fine)
+        self._apply_speed()
 
         self.omni_p = None
         self.omni_q = None
@@ -468,8 +481,55 @@ class TeleopCore:
         return None
 
     def update_button(self, pressed: bool, t: float) -> None:
+        """Botón del clutch (front)."""
+        rising = bool(pressed) and not self.button_pressed
         self.button_pressed = bool(pressed)
         self.button_seen = True
+        if rising and self.back_pressed:
+            self._chord()
+
+    def update_back(self, pressed: bool, t: float) -> bool:
+        """Segundo botón (back). True => hay que ordenar abrir/cerrar la pinza.
+
+        La pinza actúa al SOLTAR, y solo si durante la pulsación no se tocó el
+        clutch. Pulsar los dos botones a la vez cambia de modo.
+        """
+        pressed = bool(pressed)
+        before, self.back_pressed = self.back_pressed, pressed
+        if pressed and before is not True:
+            # Sin haberlo visto antes suelto no se mueve la pinza
+            self._back_for_gripper = before is False
+            self._chord_done = False
+            if self.button_pressed:
+                self._chord()
+            return False
+        if not pressed and before is True:
+            toggle, self._back_for_gripper = self._back_for_gripper, False
+            return toggle
+        return False
+
+    def _chord(self) -> None:
+        """Los dos botones a la vez: cambia de modo con el robot desenganchado."""
+        self._back_for_gripper = False
+        if self._chord_done:
+            return
+        self._chord_done = True
+        if self.state == State.ENGAGED:
+            # Mantener lo último publicado: cambiar la escala enganchado daría un salto
+            self.hold_p, self.hold_q = self.limiter.p.copy(), self.limiter.q.copy()
+            self.state = State.HOLD
+        self.require_release = True
+        self.fine = not self.fine
+        self._apply_speed()
+        self._events.append(f'Modo {self.mode_name}: suelta los botones y pulsa el clutch')
+
+    @property
+    def mode_name(self) -> str:
+        return 'FINO' if self.fine else 'GRUESO'
+
+    def _apply_speed(self) -> None:
+        self.limiter.v = (self.p.fine_max_lin_speed_mps if self.fine
+                          else self.p.max_lin_speed_mps)
 
     def update_measured(self, p_raw, q_raw, t: float) -> Optional[str]:
         p = as_vec3(p_raw)
@@ -502,7 +562,8 @@ class TeleopCore:
 
     def _mapped_target(self) -> Tuple[np.ndarray, np.ndarray]:
         dp_omni = self.omni_p - self.omni_p0
-        p_t = self.robot_p0 + self.p.position_scale * (self.R @ dp_omni)
+        p_scale = self.p.fine_position_scale if self.fine else self.p.position_scale
+        p_t = self.robot_p0 + p_scale * (self.R @ dp_omni)
         if self.p.orientation_mode == 'fixed':
             q_t = self.robot_q0.copy()
         else:
@@ -510,7 +571,7 @@ class TeleopCore:
             # llevada al marco base del robot: dq_b = qR * dq_o * qR^-1
             dq_o = quat_mul(self.omni_q, quat_conj(self.omni_q0))
             dq_b = quat_mul(quat_mul(self.qR, dq_o), quat_conj(self.qR))
-            dq_b = scale_rotation(dq_b, self.p.rot_scale)
+            dq_b = scale_rotation(dq_b, self.p.fine_rot_scale if self.fine else self.p.rot_scale)
             q_t = quat_mul(dq_b, self.robot_q0)
         return p_t, normalize_quat(q_t)
 
@@ -521,7 +582,7 @@ class TeleopCore:
 
     # ------------------------------------------------------------ paso
     def step(self, now: float) -> StepResult:
-        events: List[str] = []
+        events, self._events = self._events, []
         dt = 0.0 if self.last_step_t is None else now - self.last_step_t
         dt = min(max(dt, 0.0), self.p.max_dt_s)
         self.last_step_t = now
