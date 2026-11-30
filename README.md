@@ -52,6 +52,18 @@ OMNI_DEV=/dev/null docker compose -f docker/docker-compose.yml run --rm --name f
 El driver `sensable_phantom` viene en la imagen. El Omni se espera en `/dev/ttyACM0`; si aparece con
 otro nombre, define `OMNI_DEV`.
 
+### Configurar el Omni (una vez por portátil)
+Con el Omni conectado, desde una terminal del escritorio:
+```bash
+xhost +SI:localuser:root
+docker compose -f docker/docker-compose.yml run --rm --name fr3_config omni bash -c \
+  'cd /teleoperacion/phantom && ./start_omni_USB.sh;
+   cd /root/.3dsystems/config && cp "Default Device.config" arm.config'
+xhost -SI:localuser:root
+```
+En la ventana de Touch_Setup, aplica la configuración y ciérrala. El driver busca un dispositivo
+llamado `arm`, por eso se copia `Default Device`. La configuración se guarda en `docker/omni_config/`.
+
 ## Usar
 0. PC del robot, al encender el equipo: `~/fr3_omni_ws/scripts/puesta_en_marcha.sh` (puesta en marcha
    guiada: fecha, red, Desk, frenos y FCI)

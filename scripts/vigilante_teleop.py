@@ -5,7 +5,7 @@ Comprueba:
   - robot: reflejos, que lleguen datos, que no esten congelados y la calidad del control
   - gate: que siga publicando su estado
   - nodos del PC del robot: gate, fuerza, CRISP, pinza y boton de la pinza
-  - portatil: que omni_teleop este conectado (las ordenes cortadas las gestiona el gate)
+  - portatil: que omni_teleop este publicando (las ordenes cortadas las gestiona el gate)
 
 Para no cargar el PC, los topics de 1 kHz no se escuchan siempre: cada 2 s se toma una
 muestra corta. Uso: vigilante_teleop.py <bringup.log>
@@ -26,7 +26,7 @@ JOINTS = "/franka_robot_state_broadcaster/measured_joint_states"
 STATE = "/franka_robot_state_broadcaster/robot_state"
 CRITICAL_NODES = ("teleop_gate", "wrench_feedback", "cartesian_impedance_controller")
 GRIPPER_NODES = ("franka_gripper", "gripper_button")
-LAPTOP_NODE = "omni_teleop"
+LAPTOP_TOPIC = "/teleop/target_pose_raw"   # lo publica omni_teleop desde el portatil
 STATUS_TIMEOUT_S = 2.0     # el gate publica su estado a 10 Hz
 RATE_WARN, RATE_DISARM = 0.99, 0.95
 RED, YEL, GRN, END = "\033[1;31m", "\033[1;33m", "\033[1;32m", "\033[0m"
@@ -134,7 +134,8 @@ class Watchdog(Node):
         self.alarm("pinza", bool(gripper),
                    f"La pinza no funcionara. Nodos caidos: {', '.join(gripper)}", disarm=False)
         # Portatil: solo avisa. Sin ordenes, el gate ya mantiene la pose por si mismo.
-        laptop_gone = LAPTOP_NODE not in present
+        # Se cuentan publicadores: Humble no ve los NOMBRES de los nodos Jazzy del portatil.
+        laptop_gone = self.count_publishers(LAPTOP_TOPIC) == 0
         self.alarm("portatil", laptop_gone,
                    "No se ve omni_teleop: portatil sin lanzar o sin comunicacion.", disarm=False)
 

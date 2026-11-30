@@ -66,8 +66,10 @@ cleanup() {
     info "Cerrando el contenedor"
     "${DOCKER[@]}" stop -t 2 "$CONTAINER" >/dev/null || echo "[omni] No se pudo cerrar $CONTAINER"
   fi
+  [ "$OWN_XHOST" = 1 ] && xhost -SI:localuser:root >/dev/null 2>&1
   info "Parado. Logs en $LOG_DIR"
 }
+OWN_XHOST=0            # 1 si este script da permiso de pantalla (y por tanto lo retira)
 OWN_CONTAINER=0        # 1 si lo levanta este script (y por tanto lo cierra)
 
 [ -n "$DRIVER_CMD" ] || fail "Falta DRIVER_CMD: edita este script y pon el comando del driver del Omni."
@@ -122,6 +124,13 @@ if pose_ok; then
   info "3/4 El driver ya estaba publicando: no lanzo otro"
 else
   info "3/4 Lanzando el driver del Omni"
+  # El driver abre una ventana: dar permiso de pantalla al root local (el del contenedor)
+  command -v xhost >/dev/null && [ -n "$DISPLAY" ] \
+    || fail "No hay pantalla grafica: lanza el script desde una terminal del escritorio"
+  if ! xhost 2>/dev/null | grep -qix "SI:localuser:root"; then
+    xhost +SI:localuser:root >/dev/null || fail "No se pudo dar permiso de pantalla (xhost)"
+    OWN_XHOST=1
+  fi
   start_inside omni_driver "$DRIVER_CMD"; STARTED+=(omni_driver)
   ok=0
   for _ in $(seq 1 15); do
@@ -130,6 +139,10 @@ else
     pose_ok && { ok=1; break; }
   done
   [ $ok = 1 ] || fail "El driver no publica /arm/measured_cp. Mira $LOG_DIR/omni_driver.log"
+  # Aunque no pueda abrir el Omni, el driver publica topics (con ceros)
+  sleep 3
+  grep -q "failed to initialize device" "$LOG_DIR/omni_driver.log" && fail "El driver no puede abrir el Omni. \
+Configuralo una vez (README, 'Configurar el Omni'). Log: $LOG_DIR/omni_driver.log"
 fi
 
 # --- 4. Teleoperacion ---

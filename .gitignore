@@ -7,5 +7,7 @@ __pycache__/
 # paquetes externos: se descargan con dependencies.repos
 /src/franka/
 /src/control/
+# configuracion local del Omni (Touch_Setup)
+/docker/omni_config/
 # notas locales
 /CLAUDE.md

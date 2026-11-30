@@ -25,6 +25,8 @@ services:
       - /run/udev:/run/udev:rw
       # La raiz del repositorio, este donde este en el equipo
       - ..:/alumno/Phantom/fr3_omni_ws
+      # Configuracion del Omni creada con Touch_Setup: se conserva entre contenedores
+      - ./omni_config:/root/.3dsystems
     devices:
       # Omni por USB. Si aparece con otro nombre: OMNI_DEV=/dev/ttyACM1
       - ${OMNI_DEV:-/dev/ttyACM0}:/dev/ttyACM0
