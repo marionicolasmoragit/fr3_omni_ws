@@ -81,7 +81,7 @@ Para parar: suelta el clutch, desarma el gate y haz Ctrl-C en el nodo. Al cerrar
 | Sin `/teleop/status` en 0.5 s | `HOLD` en la pose medida; no se puede enganchar |
 | Clutch suelto (gate armado) | `HOLD` manteniendo **exactamente** el último objetivo publicado |
 | `measured_pose` salta > 5 cm o > 20° entre mensajes | Aviso, `HOLD` en la pose medida y re-indexado obligatorio |
-| Objetivo a > 5 cm o > 20° de la pose medida (gate desarmado, robot bloqueado…) | Igual que el caso anterior. Así se evita que, al armar el gate, el robot se arrastre hacia un objetivo lejano |
+| Objetivo a > 15 cm o > 40° de la pose medida, según el YAML (gate desarmado, robot bloqueado…) | Igual que el caso anterior. Así se evita que, al armar el gate, el robot se arrastre hacia un objetivo lejano |
 | NaN/inf, cuaternión de norma ~0, posición del Omni > 0.5 m (típico de mm sin escalar) | Dato rechazado (cuenta como dato no recibido) |
 | Más de un publicador en `/teleop/target_pose_raw` | Deja de publicar objetivo y fuerza hasta reiniciar (se comprueba cada 1 s) |
 | Fuerza | Se envía solo en `ENGAGED` y con wrench ≤ 0.2 s. La fuerza máxima la fija `wrench_feedback` (`haptic_max_force_n`, 0.8 N). La subida está limitada a 5 N/s y la bajada es instantánea |

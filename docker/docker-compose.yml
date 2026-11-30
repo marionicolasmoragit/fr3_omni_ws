@@ -19,7 +19,6 @@ services:
     environment:
       - DISPLAY=${DISPLAY:-}
       - ROS_DOMAIN_ID=10
-      - FASTRTPS_DEFAULT_PROFILES_FILE=/alumno/Phantom/fr3_omni_ws/docker/fastdds_udp.xml
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix:rw
       - /run/udev:/run/udev:rw

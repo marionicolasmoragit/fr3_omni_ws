@@ -10,7 +10,7 @@ src/control/   crisp_controllers (controlador de impedancia cartesiana)
 src/teleop/    fr3_teleop_support (teleop_gate, wrench_feedback, gripper_button)
                omni_teleop (nodo del Omni; se ejecuta en el portátil)
 config/        controllers_crisp.yaml (CRISP a 600 N/m)
-docker/        contenedor del Omni para el portátil (Dockerfile, compose y perfil de red)
+docker/        contenedor del Omni para el portátil (Dockerfile y compose)
 scripts/       compilar.sh, lanzadores del PC del robot y lanzar_omni.sh (portátil)
 docs/          guías de instalación y de red (de sus respectivos autores)
 ```

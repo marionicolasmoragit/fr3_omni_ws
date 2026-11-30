@@ -4,7 +4,7 @@
 #
 #   ~/fr3_omni_ws/scripts/puesta_en_marcha.sh
 #
-# Hace lo automatico (comprobaciones, fecha, activar perfiles de red, abrir Desk) y
+# Hace lo automatico (comprobaciones, gobernador de CPU, fecha, activar perfiles de red, abrir Desk) y
 # espera tu confirmacion en los pasos manuales. NO desbloquea frenos, NO activa FCI
 # y no mueve el robot. Tampoco crea ni modifica perfiles de red: solo los activa.
 #
@@ -60,6 +60,16 @@ else
   warn "ulimit -r = $rt (debe ser 99)."
   pause "Pulsa Enter para seguir de todas formas"
 fi
+# Con otro gobernador la frecuencia varia y el robot puede abortar (communication_constraints_violation)
+slow_cpus() { cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2>/dev/null | grep -qvx performance; }
+if slow_cpus; then
+  info "Poniendo el procesador en modo 'performance' (pide contrasena de sudo)"
+  echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor >/dev/null
+fi
+if slow_cpus; then
+  warn "El procesador no esta en modo 'performance'."
+  pause "Pulsa Enter para seguir de todas formas"
+else ok "Procesador en modo performance"; fi
 if [ -f "$WS/install/setup.bash" ]; then ok "Workspace compilado"
 else warn "Workspace sin compilar: ejecuta $WS/scripts/compilar.sh antes de teleoperar."; fi
 

@@ -30,9 +30,9 @@ omni_teleop:
     publish_rate_hz: 200.0
 
     # ---------------- Mapeo ----------------
-    position_scale: 0.3                        # subir poco a poco tras probar
-    rot_scale: 0.5                             # solo en orientation_mode: relative
-    orientation_mode: fixed                    # fixed | relative
+    position_scale: 1.0                        # subir poco a poco tras probar
+    rot_scale: 1.0                             # solo en orientation_mode: relative
+    orientation_mode: relative                    # fixed | relative
     # Rotación Omni -> fr3_link0 (v_base = R · v_omni). [VERIFICAR] depende de
     # cómo estén colocados el Omni y el operador respecto al robot.
     omni_to_base_mode: rpy                     # rpy | matrix
@@ -57,12 +57,12 @@ omni_teleop:
     wrench_timeout_s: 0.2
     measured_jump_m: 0.05                      # salto entre mensajes => re-indexar
     measured_jump_rad: 0.35
-    max_divergence_m: 0.05                     # objetivo vs medida => re-indexar
-    max_divergence_rad: 0.35
+    max_divergence_m: 0.15                     # objetivo vs medida => re-indexar
+    max_divergence_rad: 0.70
     status_timeout_s: 0.5                      # sin /teleop/status no se engancha
     reindex_keep_m: 0.02                       # al enganchar, partir del último objetivo
     reindex_keep_rad: 0.175                    # si está así de cerca de la pose medida
-    max_lin_speed_mps: 0.07                    # arranque prudente (el gate limita a 0.10)
+    max_lin_speed_mps: 0.10                    # igual que el limite del gate
     max_ang_speed_radps: 0.5
     check_single_publisher: true
     shutdown_zero_count: 10

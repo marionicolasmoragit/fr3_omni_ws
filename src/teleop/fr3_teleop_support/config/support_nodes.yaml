@@ -19,7 +19,7 @@ teleop_gate:
 
     max_lin_speed: 0.10           # m/s del objetivo (el robot nunca recibe saltos)
     max_ang_speed: 0.5            # rad/s
-    max_tilt_deg: 30.0            # inclinacion maxima respecto a la orientacion al armar
+    max_tilt_deg: 60.0            # inclinacion maxima respecto a la orientacion al armar
     max_lead_lin_m: 0.02          # el objetivo no se adelanta mas de 2 cm a la pose medida
     max_lead_ang_deg: 10.0        # ni 10 grados (acota la fuerza = rigidez x adelanto)
     input_timeout_s: 0.10         # sin mensajes del teleop -> mantiene la pose actual
