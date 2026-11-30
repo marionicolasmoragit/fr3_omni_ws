@@ -14,12 +14,12 @@ teleop_gate:
     publish_rate_hz: 200.0
 
     # Caja de trabajo en base_frame [m]. AJUSTAR a vuestra mesa / fantoma.
-    workspace_min: [0.25, -0.30, 0.15]
-    workspace_max: [0.65, 0.30, 0.65]
+    workspace_min: [0.20, -0.60, 0.15]
+    workspace_max: [0.80, 0.60, 1.00]
 
     max_lin_speed: 0.10           # m/s del objetivo (el robot nunca recibe saltos)
     max_ang_speed: 0.5            # rad/s
-    max_tilt_deg: 60.0            # inclinacion maxima respecto a la orientacion al armar
+    max_tilt_deg: 180.0           # respecto a la orientacion al armar; 180.0 = sin limite
     max_lead_lin_m: 0.02          # el objetivo no se adelanta mas de 2 cm a la pose medida
     max_lead_ang_deg: 10.0        # ni 10 grados (acota la fuerza = rigidez x adelanto)
     input_timeout_s: 0.10         # sin mensajes del teleop -> mantiene la pose actual
