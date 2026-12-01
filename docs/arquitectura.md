@@ -49,9 +49,12 @@
 - Armar y desarmar: servicio `/teleop_gate/enable`. Lo llama el operador; el vigilante solo lo usa
   para desarmar.
 - Poner a cero la fuerza: servicio `/wrench_feedback/zero_bias`, al arrancar.
+- La interfaz del operador (`fr3_operator_ui`, en el portátil) escucha el estado y la pose del gate,
+  la fuerza de contacto, la pinza, el botón `front` y el log de `omni_teleop`. No publica en topics
+  de control: solo llama a `/teleop_gate/enable` y `/wrench_feedback/zero_bias`.
 - El vigilante (`scripts/vigilante_teleop.py`) lee además las articulaciones y el estado del robot,
   el registro del arranque, la lista de nodos y si alguien publica ③.
 - `gripper_button` lee la anchura de la pinza en `/franka_gripper/joint_states`.
 
-Los dos ordenadores se comunican por cable (`192.168.10.x`, dominio ROS 10). Entre ellos solo hacen
-falta ③, ④, ⑤ y ⑨.
+Los dos ordenadores se comunican por cable (`192.168.10.x`, dominio ROS 10). Para teleoperar solo
+hacen falta entre ellos ③, ④, ⑤ y ⑨.

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # PORTATIL (fuera del contenedor): red, contenedor, driver del Omni y omni_teleop.
 #
-#   ./lanzar_omni.sh
+#   ./lanzar_omni.sh                            solo teleoperacion
+#   ./lanzar_omni.sh --interfaz [--fullscreen]  y ademas la interfaz del operador
 #
 # Si el contenedor no esta en marcha lo levanta, y al terminar lo cierra. Si ya
 # estaba abierto (p. ej. con el alias fr3), lo usa y lo deja abierto.
 # Ctrl+C: cierra primero omni_teleop (envia fuerza cero), despues el driver y por
 # ultimo el contenedor.
-# No arma el gate: eso se hace a mano en el PC del robot.
+# No arma el gate: eso lo hace el operador (desde la interfaz o con ros2 service call).
+# Con --interfaz, Ctrl+C la cierra primero (si el control esta activo, lo pausa).
 
 # Comando con el que se lanza el driver del Omni dentro del contenedor
 DRIVER_CMD="${DRIVER_CMD:-ros2 run sensable_phantom sensable_phantom}"
@@ -26,6 +28,15 @@ ROBOT_PC="192.168.10.2"
 
 info() { echo -e "\033[1;36m[omni]\033[0m $*"; }
 fail() { echo -e "\033[1;31m[omni] ERROR:\033[0m $*"; exit 1; }
+
+UI=0; UI_ARGS=""
+for arg in "$@"; do
+  case "$arg" in
+    --interfaz) UI=1 ;;
+    --fullscreen) UI_ARGS="--fullscreen" ;;
+    *) fail "Opcion desconocida: $arg (opciones: --interfaz, --fullscreen)" ;;
+  esac
+done
 
 DOCKER=(docker)
 docker info >/dev/null 2>&1 || DOCKER=(sudo docker)
@@ -116,7 +127,21 @@ inside "test -f $CFG" || fail "No existe $CFG dentro del contenedor"
 inside "test -f $WS/install/setup.bash" \
   || fail "Workspace sin compilar en el contenedor (ver README: colcon build --packages-select omni_teleop)"
 inside "pgrep -f '[o]mni_teleop_node' >/dev/null" && fail "Ya hay un omni_teleop_node corriendo en el contenedor"
+if [ $UI = 1 ]; then
+  inside "ros2 pkg prefix fr3_operator_ui >/dev/null 2>&1" \
+    || fail "La interfaz no esta compilada (ver README: colcon build --packages-select omni_teleop fr3_operator_ui)"
+fi
 info "2/4 Contenedor en marcha"
+
+# El driver y la interfaz abren ventanas: dar permiso de pantalla al root local (el del contenedor)
+allow_display() {
+  command -v xhost >/dev/null && [ -n "$DISPLAY" ] \
+    || fail "No hay pantalla grafica: lanza el script desde una terminal del escritorio"
+  if ! xhost 2>/dev/null | grep -qix "SI:localuser:root"; then
+    xhost +SI:localuser:root >/dev/null || fail "No se pudo dar permiso de pantalla (xhost)"
+    OWN_XHOST=1
+  fi
+}
 
 # --- 3. Driver (si ya esta publicando, se usa el que hay) ---
 pose_ok() { inside "timeout 5 ros2 topic echo /arm/measured_cp --once >/dev/null 2>&1"; }
@@ -124,13 +149,7 @@ if pose_ok; then
   info "3/4 El driver ya estaba publicando: no lanzo otro"
 else
   info "3/4 Lanzando el driver del Omni"
-  # El driver abre una ventana: dar permiso de pantalla al root local (el del contenedor)
-  command -v xhost >/dev/null && [ -n "$DISPLAY" ] \
-    || fail "No hay pantalla grafica: lanza el script desde una terminal del escritorio"
-  if ! xhost 2>/dev/null | grep -qix "SI:localuser:root"; then
-    xhost +SI:localuser:root >/dev/null || fail "No se pudo dar permiso de pantalla (xhost)"
-    OWN_XHOST=1
-  fi
+  allow_display
   start_inside omni_driver "$DRIVER_CMD"; STARTED+=(omni_driver)
   ok=0
   for _ in $(seq 1 15); do
@@ -153,7 +172,18 @@ STARTED+=(omni_teleop)
 sleep 3
 alive omni_teleop || fail "omni_teleop se ha cerrado. Mira $LOG_DIR/omni_teleop.log"
 
-echo -e "\033[1;32m=== Omni listo. Suelta el clutch antes de armar en el PC del robot. ===\033[0m"
+if [ $UI = 1 ]; then
+  info "Abriendo la interfaz del operador"
+  allow_display
+  # El historial queda en la carpeta log/ del repositorio, fuera del contenedor.
+  # Se ejecuta el programa directamente: con "ros2 run" el Ctrl+C no le llega.
+  start_inside operator_ui "env DISPLAY=$DISPLAY FR3_UI_LOG_DIR=$WS/log/operador $WS/install/fr3_operator_ui/lib/fr3_operator_ui/operator_ui $UI_ARGS"
+  STARTED+=(operator_ui)
+  sleep 3
+  alive operator_ui || echo "[omni] AVISO: la interfaz se ha cerrado. Mira $LOG_DIR/operator_ui.log"
+fi
+
+echo -e "\033[1;32m=== Omni listo. Suelta el clutch antes de armar. ===\033[0m"
 tail -n +1 -f "$LOG_DIR/omni_teleop.log" &
 TAIL=$!
 while alive omni_teleop; do

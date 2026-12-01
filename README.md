@@ -11,6 +11,7 @@ src/franka/    libfranka, franka_ros2, franka_description
 src/control/   crisp_controllers (controlador de impedancia cartesiana)
 src/teleop/    fr3_teleop_support (teleop_gate, wrench_feedback, gripper_button)
                omni_teleop (nodo del Omni; se ejecuta en el portátil)
+               fr3_operator_ui (interfaz del operador; se ejecuta en el portátil)
 config/        controllers_crisp.yaml (CRISP a 600 N/m)
 docker/        contenedor del Omni para el portátil (Dockerfile y compose)
 scripts/       compilar.sh, lanzadores del PC del robot y lanzar_omni.sh (portátil)
@@ -46,10 +47,10 @@ está en el repositorio. Si la tienes como archivo: `docker load -i kinova-phant
 ```bash
 cd fr3_omni_ws
 docker compose -f docker/docker-compose.yml build
-# Compilar el paquete del Omni dentro del contenedor (no necesita el Omni conectado)
+# Compilar los paquetes del portátil dentro del contenedor (no necesita el Omni conectado)
 OMNI_DEV=/dev/null docker compose -f docker/docker-compose.yml run --rm --name fr3_compilar omni bash -c \
   'source /opt/ros/jazzy/setup.bash && source /teleoperacion/phantom/install/setup.bash &&
-   cd /alumno/Phantom/fr3_omni_ws && colcon build --packages-select omni_teleop --symlink-install'
+   cd /alumno/Phantom/fr3_omni_ws && colcon build --packages-select omni_teleop fr3_operator_ui --symlink-install'
 ```
 El driver `sensable_phantom` viene en la imagen. El Omni se espera en `/dev/ttyACM0`; si aparece con
 otro nombre, define `OMNI_DEV`.
@@ -72,7 +73,9 @@ llamado `arm`, por eso se copia `Default Device`. La configuración se guarda en
 1. PC del robot: `~/fr3_omni_ws/scripts/lanzar_teleop_omni.sh`
 2. Portátil (fuera del contenedor): `scripts/lanzar_omni.sh` (levanta el contenedor si hace falta y lo
    cierra al terminar)
-3. Armar, con la seta en la mano:
+   Con la interfaz del operador: `scripts/lanzar_omni.sh --interfaz`
+   ([detalles](src/teleop/fr3_operator_ui/README.md)).
+3. Armar, con la seta en la mano (con la interfaz, desde «Activar control»):
    `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
 
 Botones del Omni:
