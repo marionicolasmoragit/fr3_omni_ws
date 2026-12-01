@@ -170,6 +170,19 @@ def scale_rotation(q: np.ndarray, s: float) -> np.ndarray:
     return quat_from_axis_angle(axis, angle * s)
 
 
+def swing_twist(q: np.ndarray, axis: np.ndarray) -> Tuple[np.ndarray, float]:
+    """Descompone q = swing * twist. Devuelve (swing, ángulo del twist en (-pi, pi]).
+
+    twist es el giro alrededor de `axis` (unitario) y swing el resto (la inclinación).
+    """
+    q = q if q[3] >= 0 else -q
+    proj = float(np.dot(q[:3], axis))
+    twist = normalize_quat([*(axis * proj), q[3]])
+    if twist is None:                       # inclinación de 180°: no hay giro propio definido
+        return q, 0.0
+    return quat_mul(q, quat_conj(twist)), 2.0 * math.atan2(proj, float(q[3]))
+
+
 def same_hemisphere(q_ref: np.ndarray, q: np.ndarray) -> np.ndarray:
     """Devuelve q o -q para que dot(q_ref, q) >= 0 (evita saltos de signo)."""
     return q if float(np.dot(q_ref, q)) >= 0.0 else -q
@@ -346,6 +359,13 @@ class TeleopParams:
     fine_rot_scale: float = 0.4
     fine_max_lin_speed_mps: float = 0.05
     start_fine: bool = False                 # modo al arrancar
+    # Dirección de la punta del lápiz en SU marco. Con ella, girar el lápiz sobre
+    # sí mismo gira la herramienta sobre su eje z. [0, 0, 0] = sin separar ese giro.
+    wrist_axis: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    # Rotación [r, p, y] (rad, marco del robot) que se aplica al EJE de las inclinaciones.
+    # El lápiz apunta hacia delante y la herramienta hacia abajo: con pitch = +90°,
+    # mover la punta del lápiz a un lado inclina la herramienta hacia ese lado.
+    tilt_frame_rpy: np.ndarray = field(default_factory=lambda: np.zeros(3))
 
     def validate(self) -> None:
         def pos(name):
@@ -374,6 +394,15 @@ class TeleopParams:
             raise ValueError('ema_alpha debe estar en (0, 1]')
         if self.haptic_sign not in (1.0, -1.0, 1, -1):
             raise ValueError('haptic_sign debe ser +1 o -1')
+        axis = as_vec3(self.wrist_axis)
+        if axis is None:
+            raise ValueError('wrist_axis necesita 3 valores finitos')
+        n_axis = float(np.linalg.norm(axis))
+        self.wrist_axis = axis / n_axis if n_axis > EPS_NORM else np.zeros(3)
+        tilt = as_vec3(self.tilt_frame_rpy)
+        if tilt is None:
+            raise ValueError('tilt_frame_rpy necesita 3 valores finitos')
+        self.tilt_frame_rpy = tilt
         self.R_omni_to_base = validate_rotation_matrix(self.R_omni_to_base)
 
 
@@ -419,6 +448,7 @@ class TeleopCore:
         self.p = params
         self.R = params.R_omni_to_base
         self.qR = matrix_to_quat(self.R)
+        self.q_tilt = matrix_to_quat(rpy_to_matrix(*params.tilt_frame_rpy))
         self.ema = PoseEma(params.ema_alpha)
         self.ramp = ForceRamp(params.force_rise_rate_nps)
         self.limiter = PoseRateLimiter(params.max_lin_speed_mps, params.max_ang_speed_radps)
@@ -450,6 +480,7 @@ class TeleopCore:
         self.omni_q0 = None
         self.robot_p0 = None
         self.robot_q0 = None
+        self.twist = 0.0                # giro acumulado del lápiz sobre su eje desde el enganche
         self.last_step_t: Optional[float] = None
         self.gate_status = ''
         self.status_t: Optional[float] = None
@@ -567,13 +598,30 @@ class TeleopCore:
         if self.p.orientation_mode == 'fixed':
             q_t = self.robot_q0.copy()
         else:
-            # rotación relativa del stylus expresada en el marco base del Omni,
-            # llevada al marco base del robot: dq_b = qR * dq_o * qR^-1
-            dq_o = quat_mul(self.omni_q, quat_conj(self.omni_q0))
-            dq_b = quat_mul(quat_mul(self.qR, dq_o), quat_conj(self.qR))
-            dq_b = scale_rotation(dq_b, self.p.fine_rot_scale if self.fine else self.p.rot_scale)
-            q_t = quat_mul(dq_b, self.robot_q0)
+            q_t = self._mapped_orientation()
         return p_t, normalize_quat(q_t)
+
+    def _mapped_orientation(self) -> np.ndarray:
+        """Orientación objetivo en modo 'relative'.
+
+        La inclinación del lápiz se aplica respecto a la sala (marco base del robot):
+        dq_b = qR * dq_o * qR^-1. El giro del lápiz sobre su propio eje se separa y
+        se aplica sobre el eje z de la HERRAMIENTA, para que no mueva todo el brazo.
+        """
+        scale = self.p.fine_rot_scale if self.fine else self.p.rot_scale
+        local = quat_mul(quat_conj(self.omni_q0), self.omni_q)   # en el marco del lápiz
+        axis = self.p.wrist_axis
+        if np.any(axis):
+            local, angle = swing_twist(local, axis)
+            # continuidad: el lápiz gira más de 180° en cada sentido
+            self.twist += math.remainder(angle - self.twist, 2.0 * math.pi)
+        dq_o = quat_mul(quat_mul(self.omni_q0, local), quat_conj(self.omni_q0))
+        dq_b = quat_mul(quat_mul(self.qR, dq_o), quat_conj(self.qR))
+        dq_b = quat_mul(quat_mul(self.q_tilt, dq_b), quat_conj(self.q_tilt))
+        q_t = quat_mul(scale_rotation(dq_b, scale), self.robot_q0)
+        if np.any(axis):
+            q_t = quat_mul(q_t, quat_from_axis_angle([0.0, 0.0, 1.0], scale * self.twist))
+        return q_t
 
     def force_from_wrench(self, f_base: np.ndarray) -> np.ndarray:
         """fr3_link0 -> marco del Omni (inversa del mapeo: R^T), signo y saturación."""
@@ -657,6 +705,7 @@ class TeleopCore:
         elif (self.state == State.HOLD and self.button_pressed
               and not self.require_release):
             self.omni_p0, self.omni_q0 = self.omni_p.copy(), self.omni_q.copy()
+            self.twist = 0.0
             keep = (float(np.linalg.norm(self.hold_p - self.meas_p)) <= self.p.reindex_keep_m
                     and quat_angle_between(self.hold_q, self.meas_q) <= self.p.reindex_keep_rad)
             if keep:

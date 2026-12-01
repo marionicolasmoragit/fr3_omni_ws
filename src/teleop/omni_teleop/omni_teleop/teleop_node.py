@@ -89,6 +89,8 @@ class OmniTeleopNode(Node):
             fine_rot_scale=P['fine_rot_scale'],
             fine_max_lin_speed_mps=P['fine_max_lin_speed_mps'],
             start_fine=P['start_fine'],
+            wrist_axis=np.asarray(P['wrist_axis'], dtype=float),
+            tilt_frame_rpy=np.asarray(P['tilt_frame_rpy'], dtype=float),
         )
         self.core = TeleopCore(params)   # valida y lanza ValueError si algo no cuadra
 
@@ -185,6 +187,8 @@ class OmniTeleopNode(Node):
             'fine_rot_scale': 0.4,
             'fine_max_lin_speed_mps': 0.05,
             'start_fine': True,
+            'wrist_axis': [0.0, 0.0, -1.0],
+            'tilt_frame_rpy': [0.0, 1.5707963, 0.0],
             'omni_to_base_mode': 'rpy',
             'omni_to_base_rpy': [0.0, 0.0, 0.0],
             'omni_to_base_matrix': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],

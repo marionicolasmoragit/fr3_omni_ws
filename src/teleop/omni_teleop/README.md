@@ -82,6 +82,14 @@ El modo fino usa `fine_position_scale`, `fine_rot_scale` y `fine_max_lin_speed_m
 modo en el log. Como el driver solo publica los botones cuando cambian, la primera pulsación de `back`
 tras arrancar no mueve la pinza.
 
+## Orientación (`orientation_mode: relative`)
+
+- **Inclinar el lápiz** inclina la herramienta (`tilt_frame_rpy`): punta arriba/abajo la lleva
+  adelante/atrás, y punta a izquierda/derecha la inclina a ese lado. Supone que la herramienta
+  apunta hacia abajo.
+- **Girar el lápiz sobre su eje** (`wrist_axis`) gira la herramienta sobre su propio eje z, sin
+  mover el resto del brazo más de lo necesario.
+
 ## 3. Comportamiento del nodo y decisiones de seguridad
 
 | Situación | Qué hace el nodo |
@@ -97,7 +105,7 @@ tras arrancar no mueve la pinza.
 | Objetivo a > 15 cm o > 40° de la pose medida, según el YAML (gate desarmado, robot bloqueado…) | Igual que el caso anterior. Así se evita que, al armar el gate, el robot se arrastre hacia un objetivo lejano |
 | NaN/inf, cuaternión de norma ~0, posición del Omni > 0.5 m (típico de mm sin escalar) | Dato rechazado (cuenta como dato no recibido) |
 | Más de un publicador en `/teleop/target_pose_raw` | Deja de publicar objetivo y fuerza hasta reiniciar (se comprueba cada 1 s) |
-| Fuerza | Se envía solo en `ENGAGED` y con wrench ≤ 0.2 s. La fuerza máxima la fija `wrench_feedback` (`haptic_max_force_n`, 0.8 N). La subida está limitada a 5 N/s y la bajada es instantánea |
+| Fuerza | Se envía solo en `ENGAGED` y con wrench ≤ 0.2 s. La fuerza máxima la fija `wrench_feedback` (`haptic_max_force_n`, 2.5 N). La subida está limitada a 5 N/s y la bajada es instantánea |
 | Cambio de parámetros en caliente | Se rechaza. Hay que reiniciar el nodo |
 
 Además, el objetivo publicado pasa por un limitador local de 0.10 m/s y 0.5 rad/s, igual que el del gate. Es la primera barrera; el gate es la segunda.
@@ -124,7 +132,7 @@ Criterio: si el robot empuja hacia abajo sobre el fantoma, el fantoma empuja al 
 3. Abre dos terminales: `ros2 topic echo /teleop/haptic_wrench` y `ros2 topic echo /omni_teleop/force_preview`.
 4. Empuja suavemente a mano el efector **hacia arriba (+z de fr3_link0)**, con unos 5–8 N. La zona muerta y la escala 0.1 hacen que salgan unos 0.3–0.8 N. Puede saltar el vigilante de 10 N: con el gate desarmado no pasa nada.
 5. `force_preview` debe apuntar en la dirección del Omni que, según el punto 5 de la sección anterior, mueve el robot hacia +z. Si apunta al revés, pon `haptic_sign: -1.0` (siempre con decimal). Repite el empuje en ±x y ±y.
-6. Siguiente paso: `force_output_enabled: true` y, en el PC del robot, `haptic_max_force_n: 0.3` (`support_nodes.yaml`). Con el gate todavía desarmado, sujeta el stylus con firmeza, pulsa el clutch y repite el empuje: debes notarlo en el sentido correcto. Después sube a 0.8 N. El Touch da unos 0.88 N en continuo; por encima de eso, la fuerza es solo pico.
+6. Siguiente paso: `force_output_enabled: true` y, en el PC del robot, `haptic_max_force_n: 0.3` (`support_nodes.yaml`). Con el gate todavía desarmado, sujeta el stylus con firmeza, pulsa el clutch y repite el empuje: debes notarlo en el sentido correcto. Después sube hasta el valor de `support_nodes.yaml`. El Touch da unos 0.88 N en continuo; por encima de eso, la fuerza es solo pico.
 
 ## 6. Checklist de seguridad antes de tocar el robot (y antes de una persona)
 

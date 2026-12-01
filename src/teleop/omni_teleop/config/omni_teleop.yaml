@@ -42,6 +42,12 @@ omni_teleop:
     orientation_mode: relative                    # fixed | relative
     # Rotación Omni -> fr3_link0 (v_base = R · v_omni). [VERIFICAR] depende de
     # cómo estén colocados el Omni y el operador respecto al robot.
+    # Punta del lápiz en su propio marco (medido en el Omni real). Girar el lápiz sobre sí
+    # mismo gira la pinza sobre su eje. [0.0, 0.0, 0.0] = todo respecto a la sala.
+    wrist_axis: [0.0, 0.0, -1.0]
+    # El lápiz apunta hacia delante y la pinza hacia abajo: con pitch 90° la punta del lápiz a
+    # izquierda/derecha inclina la pinza a ese lado. [0.0, 0.0, 0.0] = mismo eje que en la sala.
+    tilt_frame_rpy: [0.0, 1.5707963, 0.0]
     omni_to_base_mode: rpy                     # rpy | matrix
     # Medido en el Omni real: driver x=derecha, y=arriba, z=hacia el operador
     # -> fr3_link0: adelante=+x, izquierda=+y, arriba=+z

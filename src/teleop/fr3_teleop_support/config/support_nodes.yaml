@@ -43,8 +43,8 @@ wrench_feedback:
 
     # Preparacion para el Omni (ficha: ~0.88 N de fuerza continua). Acordar con el equipo del haptico.
     haptic_deadband_n: 0.5
-    haptic_scale: 0.1
-    haptic_max_force_n: 0.8       # UNICO limite de la fuerza del Omni (el codigo del portatil corta en 3.3)
+    haptic_scale: 0.3          # fraccion de la fuerza real que llega al Omni
+    haptic_max_force_n: 2.5    # UNICO limite de la fuerza del Omni (pico del Touch 3.3 N; continuo 0.88 N)
     haptic_sign: 1.0              # cambiar a -1.0 si el sentido de la fuerza es el contrario
     publish_torque: false
 

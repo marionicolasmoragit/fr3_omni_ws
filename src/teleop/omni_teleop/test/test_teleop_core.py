@@ -576,3 +576,86 @@ def test_mode_sets_speed_limit():
     c.update_back(True, 1.0)
     assert c.limiter.v == 0.08
 
+
+# ---------------------------------------------------------------- giro del lápiz
+TIP = np.array([0.0, 0.0, -1.0])
+Q_PEN = quat_from_axis_angle([1, 0, 0], math.radians(-25))     # lápiz inclinado, como al cogerlo
+Q_ROBOT = quat_mul(quat_from_axis_angle([0, 1, 0], 0.3), Q_DOWN)
+R_OMNI = rpy_to_matrix(math.pi / 2, 0.0, -math.pi / 2)
+
+
+def wrist_sim(**kw):
+    params = dict(orientation_mode='relative', rot_scale=1.0, wrist_axis=TIP,
+                  R_omni_to_base=R_OMNI, max_divergence_rad=10.0)
+    s = Sim(make_core(**{**params, **kw}))
+    s.omni_q, s.meas_q = Q_PEN.copy(), Q_ROBOT.copy()
+    s.tick()
+    s.press()
+    s.tick()
+    return s
+
+
+def rotate_pen(s, deg):
+    """Gira el lápiz sobre su propio eje (marco local)."""
+    s.omni_q = quat_mul(Q_PEN, quat_from_axis_angle(TIP, math.radians(deg)))
+    return s.tick(5)                       # el limitador de velocidad necesita varios pasos
+
+
+@pytest.mark.parametrize('deg', [40, -40])
+def test_pen_roll_rotates_only_about_tool_axis(deg):
+    r = rotate_pen(wrist_sim(), deg)
+    expected = quat_mul(Q_ROBOT, quat_from_axis_angle([0, 0, 1], math.radians(deg)))
+    assert quat_angle_between(r.target_q, expected) < 1e-6
+    z = quat_to_matrix(r.target_q)[:, 2]
+    assert np.allclose(z, quat_to_matrix(Q_ROBOT)[:, 2])       # la herramienta no se inclina
+
+
+def test_pen_roll_beyond_180_degrees_is_continuous():
+    s = wrist_sim(rot_scale=0.4)
+    for deg in range(0, 261, 10):
+        r = rotate_pen(s, deg)
+    expected = quat_mul(Q_ROBOT, quat_from_axis_angle([0, 0, 1], math.radians(0.4 * 260)))
+    assert quat_angle_between(r.target_q, expected) < 1e-6
+
+
+def test_pen_tilt_is_still_applied_in_room_frame():
+    s = wrist_sim()
+    pen_axis = quat_to_matrix(Q_PEN) @ TIP
+    tilt_axis = np.cross(pen_axis, [1.0, 0.0, 0.0])
+    tilt_axis /= np.linalg.norm(tilt_axis)                      # perpendicular al lápiz
+    s.omni_q = quat_mul(quat_from_axis_angle(tilt_axis, math.radians(20)), Q_PEN)
+    r = s.tick()
+    expected = quat_mul(quat_from_axis_angle(R_OMNI @ tilt_axis, math.radians(20)), Q_ROBOT)
+    assert quat_angle_between(r.target_q, expected) < 1e-6
+
+
+def test_wrist_axis_validation():
+    with pytest.raises(ValueError):
+        TeleopCore(TeleopParams(wrist_axis=[1.0, 0.0]))
+
+
+@pytest.mark.parametrize('room_axis,tool_axis', [
+    ([0, 0, 1], [1, 0, 0]),     # punta del lápiz a un lado -> la herramienta se inclina de lado
+    ([0, 1, 0], [0, 1, 0]),     # punta arriba/abajo -> igual que antes
+])
+def test_tilt_frame_for_tool_pointing_down(room_axis, tool_axis):
+    s = wrist_sim(tilt_frame_rpy=[0.0, math.pi / 2, 0.0], wrist_axis=[0.0, 0.0, 0.0])
+    omni_axis = R_OMNI.T @ np.array(room_axis, dtype=float)
+    s.omni_q = quat_mul(quat_from_axis_angle(omni_axis, math.radians(20)), Q_PEN)
+    r = s.tick(5)
+    expected = quat_mul(quat_from_axis_angle(tool_axis, math.radians(20)), Q_ROBOT)
+    assert quat_angle_between(r.target_q, expected) < 1e-6
+
+
+def test_tilt_to_the_left_moves_tool_tip_to_the_left():
+    s = Sim(make_core(orientation_mode='relative', rot_scale=1.0, R_omni_to_base=R_OMNI,
+                      tilt_frame_rpy=[0.0, math.pi / 2, 0.0], max_divergence_rad=10.0))
+    s.omni_q, s.meas_q = Q_PEN.copy(), Q_DOWN.copy()
+    s.tick()
+    s.press()
+    s.tick()
+    left = quat_from_axis_angle(R_OMNI.T @ [0, 0, 1], math.radians(20))   # punta a la izquierda
+    s.omni_q = quat_mul(left, Q_PEN)
+    tip = quat_to_matrix(s.tick(5).target_q)[:, 2]
+    assert tip[1] > 0.3 and tip[2] < -0.9 and abs(tip[0]) < 1e-6
+
