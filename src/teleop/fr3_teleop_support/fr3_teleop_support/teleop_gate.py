@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """teleop_gate: filtra la pose objetivo del teleop antes de pasarla al controlador.
 
-  /teleop/target_pose_raw  --->  [teleop_gate]  --->  <controlador>/target_pose
+  /teleop/target_pose_raw  --->  [teleop_gate]  --->  /target_pose (CRISP)
                                       ^   |
                   TF (pose medida) ---+   +--> /teleop/measured_pose, /teleop/status
           /teleop/contact_wrench -----+
@@ -34,7 +34,7 @@ class TeleopGate(Node):
         d("ee_frame", "fr3_hand_tcp")  # DEBE ser el mismo que end_effector_frame de CRISP
         d("check_frame", True)
         d("input_topic", "/teleop/target_pose_raw")
-        d("output_topic", "/cartesian_impedance_controller/target_pose")
+        d("output_topic", "/target_pose")
         d("measured_topic", "/teleop/measured_pose")
         d("contact_wrench_topic", "/teleop/contact_wrench")
         d("status_topic", "/teleop/status")

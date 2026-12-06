@@ -1,8 +1,7 @@
-"""Adaptadores de mensajes configurables (tipo del driver aún sin confirmar).
+"""Conversión de los mensajes del driver del Omni.
 
-Los tipos del driver `sensable_phantom` NO están verificados, así que el
-nodo acepta varias alternativas habituales elegidas por parámetro en vez de
-fijar una. Si el tipo real no está aquí, añadir un caso en este archivo.
+El driver `sensable_phantom` usa PoseStamped, Joy y WrenchStamped. Se aceptan otros tipos,
+elegidos por parámetro, por si se cambia de driver.
 """
 from geometry_msgs.msg import (PoseStamped, TransformStamped, Vector3Stamped,
                                Wrench, WrenchStamped)

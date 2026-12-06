@@ -1,48 +1,64 @@
 # fr3_omni_ws — Teleoperación de un FR3 con un Omni/Touch
 
-PC del robot: Ubuntu 22.04, ROS 2 Humble, kernel RT. Portátil: driver del Omni y teleoperación
-en un contenedor Jazzy.
+Una persona mueve el lápiz de un Omni (Geomagic/3D Systems Touch) y un brazo Franka FR3 copia su
+posición y orientación. Al tocar algo, el lápiz devuelve parte de la fuerza. La aplicación prevista es
+una ecografía a distancia.
 
-Esquema de comunicación entre nodos: [`docs/arquitectura.md`](docs/arquitectura.md).
+| Equipo | Sistema | Qué ejecuta |
+|---|---|---|
+| **PC del robot** | Ubuntu 22.04, ROS 2 Humble, kernel de tiempo real | control del brazo, filtro de seguridad, fuerza, pinza y vigilante |
+| **Portátil** | contenedor Docker con ROS 2 Jazzy | driver del Omni, teleoperación e interfaz del operador |
+
+Los dos se conectan con un cable de red.
+
+## Documentación
+
+| Documento | Para qué |
+|---|---|
+| este README | instalar y lanzar |
+| [`docs/uso.md`](docs/uso.md) | manejar el robot, parar, recuperarse de un error y problemas frecuentes |
+| [`docs/arquitectura.md`](docs/arquitectura.md) | qué nodos hay y cómo se comunican |
+| [`docs/red.md`](docs/red.md) | red entre los equipos |
+| [`omni_teleop`](src/teleop/omni_teleop/README.md) | nodo del portátil: mapeo, clutch y parámetros |
+| [`fr3_teleop_support`](src/teleop/fr3_teleop_support/README.md) | nodos del robot: límites de seguridad, fuerza y pinza |
+| [`fr3_operator_ui`](src/teleop/fr3_operator_ui/README.md) | interfaz del operador |
 
 ## Estructura
-```
-src/franka/    libfranka, franka_ros2, franka_description
-src/control/   crisp_controllers (controlador de impedancia cartesiana)
-src/teleop/    fr3_teleop_support (teleop_gate, wrench_feedback, gripper_button)
-               omni_teleop (nodo del Omni; se ejecuta en el portátil)
-               fr3_operator_ui (interfaz del operador; se ejecuta en el portátil)
-config/        controllers_crisp.yaml (CRISP a 600 N/m)
-docker/        contenedor del Omni para el portátil (Dockerfile y compose)
-scripts/       compilar.sh, lanzadores del PC del robot y lanzar_omni.sh (portátil)
-docs/          guías de instalación y de red (de sus respectivos autores)
-```
-`src/franka/` y `src/control/` no están en el repositorio: se descargan con `dependencies.repos`.
-`scripts/compilar.sh` compila solo los paquetes que usa la práctica.
 
-## Instalar desde cero
+```
+config/        controllers_crisp.yaml: controladores del robot, incluida la rigidez de CRISP
+docker/        contenedor del portátil
+docs/          documentación
+scripts/       puesta_en_marcha.sh, lanzar_teleop_omni.sh, vigilante_teleop.py, compilar.sh  (PC del robot)
+               lanzar_omni.sh                                                                (portátil)
+src/teleop/    fr3_teleop_support (PC del robot), omni_teleop y fr3_operator_ui (portátil)
+src/franka/    libfranka, franka_ros2, franka_description   ┐ no están en el repositorio:
+src/control/   crisp_controllers                            ┘ se descargan con dependencies.repos
+```
+
+## Instalar el PC del robot (una vez)
+
 ```bash
 git clone https://github.com/marionicolasmoragit/fr3_omni_ws.git ~/fr3_omni_ws
 cd ~/fr3_omni_ws
-mkdir -p src && vcs import --recursive src < dependencies.repos
+vcs import --recursive src < dependencies.repos
 source /opt/ros/humble/setup.bash
 rosdep update
 rosdep install -y --ignore-src --from-paths src/franka/libfranka src/franka/franka_description \
   src/franka/franka_ros2/franka_{bringup,hardware,gripper,msgs,mobile,semantic_components,robot_state_broadcaster,example_controllers} \
-  src/control src/teleop --skip-keys "franka_gazebo_bringup franka_mobile_sensors"
+  src/control src/teleop/fr3_teleop_support --skip-keys "franka_gazebo_bringup franka_mobile_sensors"
+scripts/compilar.sh          # unos 15 min, con el robot parado
 ```
-Los paquetes externos mantienen sus propias licencias.
 
-## Compilar (una vez; unos 15-20 min o más, con el robot parado)
-```bash
-~/fr3_omni_ws/scripts/compilar.sh
-source ~/fr3_omni_ws/install/setup.bash
-```
-Si `~/.bashrc` carga otro workspace (`jenga_ws`), cambia esa línea por la de `fr3_omni_ws`.
+- Usa `compilar.sh`, no `colcon build`: compila solo lo necesario y limita la memoria.
+- `~/.bashrc` debe cargar `~/fr3_omni_ws/install/setup.bash` y no otro workspace.
+- Los paquetes externos mantienen sus propias licencias.
 
-## Preparar el portátil (una vez)
-Hace falta Docker con Compose y la imagen `kinova-phantom` de las prácticas de la asignatura, que no
-está en el repositorio. Si la tienes como archivo: `docker load -i kinova-phantom.tar`.
+## Instalar el portátil (una vez)
+
+Hace falta Docker con Compose y la imagen `kinova-phantom` de las prácticas de la asignatura, que trae
+ROS 2 Jazzy, OpenHaptics y el driver del Omni. No está en el repositorio; si la tienes como archivo:
+`docker load -i kinova-phantom.tar`.
 
 ```bash
 cd fr3_omni_ws
@@ -52,11 +68,11 @@ OMNI_DEV=/dev/null docker compose -f docker/docker-compose.yml run --rm --name f
   'source /opt/ros/jazzy/setup.bash && source /teleoperacion/phantom/install/setup.bash &&
    cd /alumno/Phantom/fr3_omni_ws && colcon build --packages-select omni_teleop fr3_operator_ui --symlink-install'
 ```
-El driver `sensable_phantom` viene en la imagen. El Omni se espera en `/dev/ttyACM0`; si aparece con
-otro nombre, define `OMNI_DEV`.
 
-### Configurar el Omni (una vez por portátil)
-Con el Omni conectado, desde una terminal del escritorio:
+Compila siempre dentro del contenedor: lo compilado fuera guarda otras rutas y no funciona.
+
+**Configurar el Omni**, con él conectado por USB y desde una terminal del escritorio:
+
 ```bash
 xhost +SI:localuser:root
 docker compose -f docker/docker-compose.yml run --rm --name fr3_config omni bash -c \
@@ -64,20 +80,45 @@ docker compose -f docker/docker-compose.yml run --rm --name fr3_config omni bash
    cd /root/.3dsystems/config && cp "Default Device.config" arm.config'
 xhost -SI:localuser:root
 ```
-En la ventana de Touch_Setup, aplica la configuración y ciérrala. El driver busca un dispositivo
-llamado `arm`, por eso se copia `Default Device`. La configuración se guarda en `docker/omni_config/`.
+
+En la ventana de Touch_Setup, aplica la configuración y ciérrala. El driver busca un dispositivo llamado
+`arm`, por eso se copia `Default Device`. Queda guardada en `docker/omni_config/`. El Omni se espera en
+`/dev/ttyACM0`; si aparece con otro nombre, define `OMNI_DEV`.
+
+Por último, prepara la red entre los dos equipos: [`docs/red.md`](docs/red.md).
 
 ## Usar
-0. PC del robot, al encender el equipo: `~/fr3_omni_ws/scripts/puesta_en_marcha.sh` (puesta en marcha
-   guiada: fecha, red, Desk, frenos y FCI)
-1. PC del robot: `~/fr3_omni_ws/scripts/lanzar_teleop_omni.sh`
-2. Portátil (fuera del contenedor): `scripts/lanzar_omni.sh` (levanta el contenedor si hace falta y lo
-   cierra al terminar)
-   Con la interfaz del operador: `scripts/lanzar_omni.sh --interfaz`
-   ([detalles](src/teleop/fr3_operator_ui/README.md)).
-3. Armar, con la seta en la mano (con la interfaz, desde «Activar control»):
-   `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
 
-Botones del Omni:
-- `front` = clutch.
-- `back` = abrir/cerrar pinza (cada pulsación, solo con el gate armado).
+| | Equipo | Orden |
+|---|---|---|
+| 1 | PC del robot, al encenderlo | `scripts/puesta_en_marcha.sh` |
+| 2 | PC del robot | `scripts/lanzar_teleop_omni.sh` |
+| 3 | Portátil, fuera del contenedor | `scripts/lanzar_omni.sh --interfaz` |
+| 4 | Portátil, con la seta en la mano | mantener pulsado **«Activar control»** |
+
+`front` mueve el robot mientras está pulsado; `back` abre y cierra la pinza. Para terminar, pausa en la
+interfaz y pulsa Ctrl+C en el portátil y después en el PC del robot. El detalle está en
+[`docs/uso.md`](docs/uso.md).
+
+## Actualizar
+
+`git pull` en los dos equipos y volver a lanzar. Solo hay que compilar si cambian `setup.py` o
+`package.xml`, o si aparecen archivos nuevos en un paquete:
+
+- PC del robot: `scripts/compilar.sh fr3_teleop_support`
+- Portátil: la orden de compilación de arriba.
+
+## Estado del proyecto
+
+**Funciona con el robot real:** traslación, pinza, parada por exceso de fuerza, fuerza en el lápiz e
+interfaz del operador.
+
+**Pendiente:**
+
+- Probar en el robot el mapeo de orientación actual. Con los anteriores, el brazo se quedaba atrás en los
+  giros rápidos.
+- Configurar el TCP y la carga de la sonda. Sin ello, la fuerza medida puede variar al girar la herramienta.
+- Comprobar qué hace el driver del Omni si deja de recibir fuerza de golpe.
+- Validar la ecografía con un **fantoma**. No usar con personas sin análisis de riesgos y aprobación ética.
+
+El sistema **no sustituye a la seta de emergencia**.

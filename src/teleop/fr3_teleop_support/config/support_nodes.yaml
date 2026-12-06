@@ -1,5 +1,5 @@
-# Parametros de los nodos de apoyo. Todos los valores son de ARRANQUE PRUDENTE:
-# ajustalos con calma y con el robot en una zona despejada.
+# Parametros de los nodos del PC del robot. Para aplicarlos, relanza (no hace falta compilar).
+# Son limites de seguridad: cambialos de uno en uno y prueba con la zona despejada.
 
 teleop_gate:
   ros__parameters:
@@ -9,11 +9,11 @@ teleop_gate:
     check_frame: true             # rechaza poses cuyo frame_id no sea base_frame
 
     input_topic: /teleop/target_pose_raw
-    output_topic: /target_pose    # CRISP (este fork) escucha en /target_pose, no en <controlador>/target_pose
+    output_topic: /target_pose    # donde escucha CRISP
     contact_wrench_topic: /teleop/contact_wrench
     publish_rate_hz: 200.0
 
-    # Caja de trabajo en base_frame [m]. AJUSTAR a vuestra mesa / fantoma.
+    # Caja de trabajo de la punta en base_frame [m]. Ajustar la z minima a la mesa o al fantoma.
     workspace_min: [0.20, -0.60, 0.15]
     workspace_max: [0.80, 0.60, 1.00]
 
@@ -41,11 +41,11 @@ wrench_feedback:
     stale_timeout_s: 0.2
     zero_bias_seconds: 1.0
 
-    # Preparacion para el Omni (ficha: ~0.88 N de fuerza continua). Acordar con el equipo del haptico.
+    # Fuerza para el Omni
     haptic_deadband_n: 0.5
-    haptic_scale: 0.3          # fraccion de la fuerza real que llega al Omni
-    haptic_max_force_n: 2.5    # UNICO limite de la fuerza del Omni (pico del Touch 3.3 N; continuo 0.88 N)
-    haptic_sign: 1.0              # cambiar a -1.0 si el sentido de la fuerza es el contrario
+    haptic_scale: 0.3             # fraccion de la fuerza real que llega al Omni
+    haptic_max_force_n: 2.5       # UNICO limite de la fuerza del Omni (pico del Touch 3.3 N; continuo 0.88 N)
+    haptic_sign: 1.0              # dejar en 1.0: el sentido se ajusta en omni_teleop.yaml
     publish_torque: false
 
 gripper_button:

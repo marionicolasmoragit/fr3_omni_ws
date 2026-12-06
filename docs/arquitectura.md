@@ -1,4 +1,7 @@
-# Comunicación entre nodos
+# Arquitectura
+
+Qué nodos hay, en qué equipo corren y qué se envían. Lo que hace cada uno por dentro está en el README de su
+paquete.
 
 ## Vista general
 
@@ -43,11 +46,23 @@
 | ⑨ | `/teleop/gripper_toggle` | `omni_teleop` → `gripper_button` |
 | ⑩ | `/franka_gripper/grasp`, `/franka_gripper/move` | `gripper_button` → `franka_gripper` |
 
+## Quién decide qué
+
+| Nodo | Responsabilidad |
+|---|---|
+| `omni_teleop` | qué quiere hacer el operador: mapeo, clutch y botones |
+| `teleop_gate` | qué se permite: límites de posición, velocidad y fuerza |
+| CRISP | cómo mover las siete articulaciones para alcanzar la pose |
+| `teleop_watchdog` | si el sistema está sano: reflejos, datos congelados y nodos caídos |
+
+El gate revisa cada orden, 200 veces por segundo. El vigilante mira desde fuera cada pocos segundos, avisa y,
+si es grave, desarma.
+
 ## Conexiones que no aparecen en el dibujo
 
 - `/teleop/status` lo escuchan también `gripper_button` y el vigilante.
-- Armar y desarmar: servicio `/teleop_gate/enable`. Lo llama el operador; el vigilante solo lo usa
-  para desarmar.
+- Armar y desarmar: servicio `/teleop_gate/enable`. Lo llama el operador, desde la interfaz o una
+  terminal; el vigilante y los lanzadores solo lo usan para desarmar.
 - Poner a cero la fuerza: servicio `/wrench_feedback/zero_bias`, al arrancar.
 - La interfaz del operador (`fr3_operator_ui`, en el portátil) escucha el estado y la pose del gate,
   la fuerza de contacto, la pinza, el botón `front` y el log de `omni_teleop`. No publica en topics
@@ -56,5 +71,5 @@
   el registro del arranque, la lista de nodos y si alguien publica ③.
 - `gripper_button` lee la anchura de la pinza en `/franka_gripper/joint_states`.
 
-Los dos ordenadores se comunican por cable (`192.168.10.x`, dominio ROS 10). Para teleoperar solo
+Los dos ordenadores se comunican por cable, en el dominio ROS 10 ([`red.md`](red.md)). Para teleoperar solo
 hacen falta entre ellos ③, ④, ⑤ y ⑨.

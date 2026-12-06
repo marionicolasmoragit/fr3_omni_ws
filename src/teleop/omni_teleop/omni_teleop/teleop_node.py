@@ -1,14 +1,14 @@
 """Nodo ROS 2 `omni_teleop`: Geomagic Touch/Omni -> FR3 (vía teleop_gate).
 
 Responsabilidades del nodo (la lógica está en teleop_core.py):
-  * Suscribirse al Omni (pose + botón) y al lado robot (measured_pose,
+  * Suscribirse al Omni (pose + botones) y al lado robot (measured_pose,
     haptic_wrench, status) guardando el dato y la hora MONÓTONA de llegada.
   * Un único temporizador a `publish_rate_hz` que llama a TeleopCore.step()
     y publica /teleop/target_pose_raw y la fuerza al Omni.
+  * Publicar la orden de la pinza al pulsar el segundo botón.
   * Apagado limpio: varios ceros de fuerza al Omni antes de salir.
 
-Este nodo NUNCA llama a /teleop/teleop_gate/enable ni publica en topics de
-CRISP / franka.
+Este nodo NUNCA llama a /teleop_gate/enable ni publica en topics de CRISP / franka.
 """
 import signal
 import time
@@ -150,11 +150,13 @@ class OmniTeleopNode(Node):
 
     # ------------------------------------------------------------------ params
     def _declare_params(self):
+        # Lo que se usa está en config/omni_teleop.yaml. Estos valores solo valen si se ejecuta
+        # sin YAML: los del montaje son los medidos; escalas, orientación y fuerza, prudentes.
         d = {
-            # topics del Omni [VERIFICAR con `ros2 topic list -t` en el contenedor]
+            # topics del Omni
             'omni_pose_topic': '/arm/measured_cp',
             'omni_pose_msg_type': 'PoseStamped',
-            'omni_button_topic': '/arm/button1',
+            'omni_button_topic': '/arm/front',
             'button_msg_type': 'Joy',
             'button_index': 0,
             'button_invert': False,
@@ -179,13 +181,13 @@ class OmniTeleopNode(Node):
             'orientation_mode': 'fixed',
             'stylus_tip_axis': [0.0, 0.0, -1.0],
             'omni_to_base_mode': 'rpy',
-            'omni_to_base_rpy': [0.0, 0.0, 0.0],
+            'omni_to_base_rpy': [1.5707963, 0.0, -1.5707963],
             'omni_to_base_matrix': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
             'units_scale': 1.0,
             'ema_alpha': 1.0,
             # fuerza
             'force_rise_rate_nps': 5.0,
-            'haptic_sign': 1.0,
+            'haptic_sign': -1.0,
             # seguridad
             'omni_timeout_s': 0.05,
             'measured_timeout_s': 0.3,
@@ -334,7 +336,7 @@ class OmniTeleopNode(Node):
             self._inhibited = True    # enclavado hasta reiniciar el nodo
             self.get_logger().error(
                 f'{n} publicadores en {self.cfg["target_topic"]} (debe haber 1). '
-                'Dejo de publicar objetivo y fuerza HASTA REINICIAR. ¿fake o 2º nodo?')
+                'Dejo de publicar objetivo y fuerza HASTA REINICIAR. ¿otro omni_teleop en marcha?')
 
     def _log_stats(self):
         now = time.monotonic()

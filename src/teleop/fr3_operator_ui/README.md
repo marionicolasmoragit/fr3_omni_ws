@@ -35,11 +35,14 @@ scripts/lanzar_omni.sh --interfaz --fullscreen   # a pantalla completa
 ```
 
 Orden de uso:
-1. PC del robot: `puesta_en_marcha.sh` y `lanzar_teleop_omni.sh`. El vigilante sigue funcionando.
+1. PC del robot: `puesta_en_marcha.sh` y `lanzar_teleop_omni.sh`.
 2. Portátil: `scripts/lanzar_omni.sh --interfaz`.
 3. Cuando todo esté en verde, el operador mantiene pulsado **«Activar control»** 1 s (sustituye a
    `ros2 service call /teleop_gate/enable ...`).
-4. Para terminar: **«Pausar robot»**, barra espaciadora o Esc, y Ctrl+C en la terminal.
+4. Para terminar: **«Pausar robot»**, barra espaciadora o Esc, y Ctrl+C en la terminal. Cerrar solo la
+   ventana no detiene la teleoperación.
+
+El manejo del robot está en [`docs/uso.md`](../../../docs/uso.md).
 
 Modo demostración, sin robot ni Omni (dentro del contenedor, con permiso de pantalla):
 
@@ -47,14 +50,15 @@ Modo demostración, sin robot ni Omni (dentro del contenedor, con permiso de pan
 ros2 run fr3_operator_ui operator_ui --demo
 ```
 
-Se simula todo con el teclado. **C**: botón delantero del mando. **G**: pinza. **F** (mantener): fuerza de contacto. **K**: cortar la conexión.
+Se simula todo con el teclado. **C**: botón delantero del mando. **G**: pinza. **F** (mantener): fuerza
+de contacto. **K**: cortar la conexión.
 
 ## Qué hace y qué no
 
 | Elemento | De dónde sale |
 |---|---|
 | Recuadro de estado | `/teleop/status` (gate) + estado de `omni_teleop` (leído de `/rosout`) |
-| Activar / Pausar | servicio `/teleop_gate/enable` (lo mismo que se hacía a mano) |
+| Activar / Pausar | servicio `/teleop_gate/enable` (el mismo que se usa a mano) |
 | Poner a cero la fuerza | servicio `/wrench_feedback/zero_bias` (solo con el robot en pausa) |
 | Fuerza de contacto | `/teleop/contact_wrench` (N, sin escalar) y límite `force_limit_n` del gate |
 | Pinza | `/franka_gripper/joint_states` |
@@ -65,10 +69,8 @@ Se simula todo con el teclado. **C**: botón delantero del mando. **G**: pinza. 
 | Zona de trabajo | `workspace_min/max` leídos de los parámetros de `teleop_gate` |
 
 - **No publica en ningún topic de control.** Solo llama a los dos servicios de arriba.
-- **No modifica** `omni_teleop` ni `fr3_teleop_support`.
 - «Activar» hay que **mantenerlo pulsado 1 s** para evitar activaciones sin querer. Está bloqueado
-  si falta algo crítico, si el botón delantero del mando está pulsado (el README de `omni_teleop`
-  pide soltarlo antes de armar) o tras perder la posición o la fuerza (avisar al técnico).
+  si falta algo crítico, si el botón delantero del mando está pulsado o tras perder la posición o la fuerza (avisar al técnico).
 - «Pausar» actúa al pulsar y también con la **barra espaciadora** o **Esc**, aunque haya una ventana
   abierta (la ventana se cierra). Las teclas solo funcionan si la interfaz es la aplicación activa.
   Si el servicio no responde, la interfaz pide usar la seta.
@@ -79,16 +81,9 @@ Se simula todo con el teclado. **C**: botón delantero del mando. **G**: pinza. 
 
 ## Ajustes
 
-Parámetros ROS del nodo `operator_ui` (con `--ros-args -p nombre:=valor`):
-`force_limit_n`, `workspace_min/max` y
-`gripper_open_width_m` se usan solo si no se pueden leer del gate. Los nombres de los topics
-también son parámetros.
+La zona de trabajo y el límite de fuerza se leen del gate. Los parámetros `force_limit_n` y
+`workspace_min/max` del nodo `operator_ui` solo se usan si no se pueden leer. `gripper_open_width_m` es la
+apertura con la que se decide si la pinza está abierta. Los nombres de los topics también son parámetros.
 
-## Pendiente de comprobar con el robot real
-
-- Que `/rosout` de `omni_teleop` llegue a la interfaz: si no llega, el movimiento se deduce del
-  botón delantero.
-- Que `/franka_gripper/joint_states` y la lectura de parámetros del gate (Humble → Jazzy)
-  lleguen al portátil.
-- Que «botón delantero» y «botón trasero» correspondan a `/arm/front` y `/arm/back` en vuestro
-  lápiz; si no, cambiar los textos.
+El texto de `/rosout` de `omni_teleop` se interpreta en `model.py` (`parse_omni_log` y `parse_omni_health`):
+si se cambian esos mensajes en el nodo, hay que cambiarlos también ahí.

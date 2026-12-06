@@ -47,11 +47,12 @@ HELP_TEXT = """
 <li><b>Empezar:</b> suelte los botones del mando y <b>mantenga pulsado «Activar control»</b>
 durante 1 segundo.</li>
 <li><b>Mover el robot:</b> mantenga pulsado el <b>botón delantero</b> del lápiz y mueva la mano.
-El robot copia el movimiento. Al soltar el botón, el robot se queda quieto y puede recolocar
-la mano con tranquilidad.</li>
-<li><b>Pinza:</b> pulse y suelte el <b>botón trasero</b> para abrirla o cerrarla
+El robot copia el movimiento y los giros del lápiz. Al soltar el botón, el robot se queda quieto y
+puede recolocar la mano: llévela al centro, con el lápiz orientado parecido a la pinza, y vuelva a
+pulsar.</li>
+<li><b>Pinza:</b> pulse el <b>botón trasero</b> para abrirla o cerrarla
 (solo con el control activo).</li>
-<li><b>Contacto:</b> cuando el robot toque algo notará una ligera resistencia en el lápiz y la
+<li><b>Contacto:</b> cuando el robot toque algo notará resistencia en el lápiz y la
 barra de fuerza subirá. Si se supera el límite, el robot se detiene solo.</li>
 <li><b>Terminar o ante cualquier duda:</b> «Pausar robot» o la <b>barra espaciadora</b>.</li>
 </ol>

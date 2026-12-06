@@ -1,26 +1,25 @@
 # Parámetros de omni_teleop.
-# Todo lo marcado [VERIFICAR] es un SUPUESTO: comprobar con el driver real
-#   ros2 topic list -t ; ros2 topic echo --once <topic> ; ros2 topic info -v <topic>
-# Los parámetros están congelados en ejecución: para cambiarlos, reiniciar el nodo.
+# No se pueden cambiar en marcha: edita y relanza (no hace falta compilar).
+# Los números reales, siempre con decimal (1.0, no 1).
 
 omni_teleop:
   ros__parameters:
     # ---------------- Omni (driver sensable_phantom) ----------------
-    omni_pose_topic: /arm/measured_cp          # [VERIFICAR] nombre
-    omni_pose_msg_type: PoseStamped            # [VERIFICAR] PoseStamped | TransformStamped
-    units_scale: 1.0                           # [VERIFICAR] 1.0 si el driver da metros, 0.001 si da mm
+    omni_pose_topic: /arm/measured_cp          # pose del lápiz en la base del Omni
+    omni_pose_msg_type: PoseStamped            # PoseStamped | TransformStamped
+    units_scale: 1.0                           # el driver da metros (0.001 si diera mm)
     omni_max_abs_position_m: 0.5               # |x|,|y|,|z| mayores (ya escalados) => dato rechazado
-    omni_button_topic: /arm/front              # clutch (medido en el Omni real; el otro botón es /arm/back)
-    button_msg_type: Joy                       # [VERIFICAR] Joy | Bool
+    omni_button_topic: /arm/front              # clutch
+    button_msg_type: Joy                       # Joy | Bool
     button_index: 0                            # índice en Joy.buttons
     button_invert: false
     button_qos_reliable: true                  # false si el driver publica el botón BEST_EFFORT
-    omni_back_topic: /arm/back                 # boton de la pinza
+    omni_back_topic: /arm/back                 # pinza: cada pulsación alterna abrir/cerrar
     gripper_topic: /teleop/gripper_toggle      # orden a la pinza (PC del robot)
-    omni_force_topic: /arm/servo_cf            # [VERIFICAR] nombre
-    omni_force_msg_type: WrenchStamped         # [VERIFICAR] WrenchStamped | Wrench | Vector3Stamped
+    omni_force_topic: /arm/servo_cf            # fuerza al lápiz, en la base del Omni
+    omni_force_msg_type: WrenchStamped         # WrenchStamped | Wrench | Vector3Stamped
     omni_force_frame_id: ""                    # frame_id de la fuerza, si el driver lo exige
-    force_output_enabled: true                # ¡false hasta verificar el signo! (ver README)
+    force_output_enabled: true                 # false: no envía fuerza (para comprobar el sentido, ver README)
     force_preview_topic: /omni_teleop/force_preview
 
     # ---------------- Contrato con el robot (no tocar) ----------------
@@ -38,23 +37,19 @@ omni_teleop:
     # Punta del lápiz en su propio marco (medido en el Omni real). Al pulsar el clutch, el eje
     # del lápiz se hace corresponder con el de la pinza, apunten donde apunten.
     stylus_tip_axis: [0.0, 0.0, -1.0]
-    # Rotación Omni -> fr3_link0 (v_base = R · v_omni). [VERIFICAR] depende de
-    # cómo estén colocados el Omni y el operador respecto al robot.
+    # Rotación Omni -> fr3_link0 (v_base = R · v_omni). Depende de cómo estén colocados el Omni y
+    # el operador respecto al robot: si cambia, hay que ajustarla.
     omni_to_base_mode: rpy                     # rpy | matrix
     # Medido en el Omni real: driver x=derecha, y=arriba, z=hacia el operador
     # -> fr3_link0: adelante=+x, izquierda=+y, arriba=+z
     omni_to_base_rpy: [1.5707963, 0.0, -1.5707963]   # rad, R = Rz(y)·Ry(p)·Rx(r)
-    # Ejemplo (NO verificado): convención OpenHaptics (x derecha, y arriba,
-    # z hacia el operador) con el operador detrás del robot mirando hacia +x_base:
-    #   omni_to_base_mode: matrix
-    #   omni_to_base_matrix: [0.0, 0.0, -1.0,  -1.0, 0.0, 0.0,  0.0, 1.0, 0.0]
-    omni_to_base_matrix: [1.0, 0.0, 0.0,  0.0, 1.0, 0.0,  0.0, 0.0, 1.0]   # fila a fila
+    omni_to_base_matrix: [1.0, 0.0, 0.0,  0.0, 1.0, 0.0,  0.0, 0.0, 1.0]   # fila a fila; solo en modo matrix
     ema_alpha: 0.05                            # 1.0 = sin filtro; 0.05 = suavizado de ~40 ms
 
     # ---------------- Fuerza al Omni ----------------
-    # La fuerza máxima se ajusta en el PC del robot: haptic_max_force_n (support_nodes.yaml)
+    # La escala y el máximo se ajustan en el PC del robot: support_nodes.yaml (haptic_*)
     force_rise_rate_nps: 5.0
-    haptic_sign: -1.0                           # [VERIFICAR] +1 / -1
+    haptic_sign: -1.0                          # sentido de la fuerza: +1.0 | -1.0
 
     # ---------------- Seguridad ----------------
     omni_timeout_s: 0.05

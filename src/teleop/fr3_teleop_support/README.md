@@ -1,115 +1,79 @@
 # fr3_teleop_support
 
-Nodos de apoyo para teleoperar un FR3 con el controlador de impedancia **CRISP**
-(`crisp_controllers/CartesianController`) sin modificar su código.
+Nodos del **PC del robot** (Humble) que conectan la teleoperación con el controlador de impedancia
+[CRISP](https://github.com/utiasDSL/crisp_controllers), sin modificarlo. Los arranca
+`scripts/lanzar_teleop_omni.sh` con `teleop_support.launch.py`.
 
-```
-Omni → [nodo teleop] → /teleop/target_pose_raw → [teleop_gate] → CRISP → FR3
-                                                     ↑   │
-                       TF (pose medida) ─────────────┘   └→ /teleop/measured_pose, /teleop/status
-FR3 → external_wrench → [wrench_feedback] → /teleop/contact_wrench (física, N) ─→ teleop_gate
-                                          → /teleop/haptic_wrench  (escalada)  ─→ nodo teleop / Omni
-```
+| Nodo | Qué hace |
+|---|---|
+| `teleop_gate` | revisa y limita cada orden antes de que llegue a CRISP |
+| `wrench_feedback` | prepara la fuerza del robot para el gate y para el Omni |
+| `gripper_button` | abre y cierra la pinza |
 
-## Estado real de este paquete
+La lógica del gate y de la fuerza está en `fr3_teleop_support/safety.py`, sin ROS, para poder probarla sin
+robot. Los parámetros de los tres nodos están en [`config/support_nodes.yaml`](config/support_nodes.yaml) y
+los del controlador, en [`config/controllers_crisp.yaml`](../../../config/controllers_crisp.yaml), en la raíz.
+Las conexiones entre nodos, en [`docs/arquitectura.md`](../../../docs/arquitectura.md).
 
-- La lógica de seguridad (`safety.py`) tiene 26 pruebas unitarias que pasan.
-- Los nodos se han comprobado con **stubs** de ROS (nombres, flujo y publicaciones), **no con ROS real**.
-- **Nada se ha compilado contra CRISP ni probado con el robot.** Todos los parámetros son de arranque prudente.
+## `teleop_gate`
 
-## 1. Instalar CRISP (una vez)
+Todo lo que pide el portátil pasa por él. Arranca **desarmado** y no envía nada a CRISP hasta la primera vez
+que se arma con `/teleop_gate/enable`. Los estados están explicados en [`docs/uso.md`](../../../docs/uso.md).
 
-Requiere internet. Si el PC del laboratorio no la tiene, hazlo en un contenedor Humble
-en otro equipo y llévate el resultado.
+Para armar necesita una pose reciente, dentro de la caja de trabajo, y la medida de fuerza.
 
-```bash
-cd ~/jenga_ws/src
-git clone https://github.com/utiasDSL/crisp_controllers.git     # si falla: learnsyslab/crisp_controllers
-cd ~/jenga_ws
-source /opt/ros/humble/setup.bash
-rosdep update
-rosdep install -q --from-paths src/crisp_controllers --ignore-src -y   # instala Pinocchio, etc. (usa sudo)
-colcon build --packages-select crisp_controllers
-```
-
-## 2. Instalar este paquete
-
-```bash
-cp -r fr3_teleop_support ~/jenga_ws/src/
-cd ~/jenga_ws
-colcon build --packages-select fr3_teleop_support --symlink-install
-source install/setup.bash
-python3 -m unittest discover -s src/fr3_teleop_support/test -v     # 26 pruebas, deben pasar
-```
-
-## 3. Registrar el controlador
-
-Copia los dos bloques de `config/crisp_fr3_teleop.yaml` en el YAML de controladores que cargue el
-`controller_manager` de vuestro bringup. Antes comprueba:
-
-```bash
-ros2 node list | grep robot_state_publisher      # CRISP pide el URDF a este nodo
-ros2 run tf2_ros tf2_echo fr3_link0 fr3_hand_tcp  # ambos marcos deben existir
-```
-
-Si los nombres de marcos son otros, cámbialos en los dos YAML:
-`ee_frame` (gate) **debe ser igual** a `end_effector_frame` (CRISP).
-
-## 4. Arranque (orden)
-
-1. Robot: FCI activo, kernel RT, `ulimit -r` = 99. Lanza el bringup **sin controlador de movimiento**
-   (`franka.launch.py` o el vuestro).
-2. Controlador: `ros2 run controller_manager spawner cartesian_impedance_controller`
-3. Nodos de apoyo: `ros2 launch fr3_teleop_support teleop_support.launch.py` (gate, fuerza y botón de la pinza)
-4. Quita el sesgo de la fuerza (robot quieto, sonda sin tocar nada):
-   `ros2 service call /wrench_feedback/zero_bias std_srvs/srv/Trigger`
-5. Comprueba: `ros2 topic echo /teleop/status`, `ros2 topic hz /teleop/contact_wrench`.
-6. Arma el gate: `ros2 service call /teleop_gate/enable std_srvs/srv/SetBool "{data: true}"`
-7. Desarmar: `... "{data: false}"` (el robot mantiene la pose actual).
-
-## Pinza (`gripper_button`)
-
-Cada orden en `/teleop/gripper_toggle` alterna abrir y cerrar la pinza Franka. La envía `omni_teleop`
-con cada pulsación del botón `back` del Omni.
-Solo actúa con el gate armado y necesita el nodo `franka_gripper` (bringup con `load_gripper:=true`).
-Parámetros en `config/support_nodes.yaml`.
-
-## Qué hace cada protección
-
-| Protección | Dónde | Efecto |
+| Protección | Parámetro | Efecto |
 |---|---|---|
-| Arranca desarmado | gate | no publica nada hasta `enable` |
-| Marco y cuaternión válidos | gate | rechaza poses con otro `frame_id`, NaN o cuaterniones nulos |
-| Caja de trabajo | gate | recorta la posición objetivo; no arma si la pose actual está fuera |
-| Límite de inclinación | gate | respecto a la orientación al armar |
-| Límite de velocidad | gate | el objetivo nunca salta, avanza a `max_lin_speed` / `max_ang_speed` |
-| Límite de adelanto | gate | el objetivo no se aleja más de `max_lead_*` de la pose medida (acota la fuerza) |
-| Vigilante de entrada | gate | sin mensajes `input_timeout_s` → mantiene la pose medida; al volver, continúa desde ahí |
-| Pose medida caducada | gate | desarma |
-| Límite de fuerza | gate | si `contact_wrench` supera `force_limit_n` o caduca, desarma y relaja |
-| Fuerza caducada al háptico | feedback | publica ceros, nunca repite la última fuerza |
+| Caja de trabajo | `workspace_min/max` | la punta no sale de ella; no se puede armar desde fuera |
+| Velocidad | `max_lin_speed`, `max_ang_speed` | el objetivo avanza sin saltos |
+| Adelanto | `max_lead_lin_m`, `max_lead_ang_deg` | el objetivo no se aleja de la pose real: acota la fuerza |
+| Inclinación | `max_tilt_deg` | respecto a la orientación al armar; a 180° está desactivada |
+| Órdenes cortadas | `input_timeout_s` | mantiene la pose; continúa solo cuando vuelven |
+| Pose o fuerza caducadas | `measured_timeout_s`, `wrench_timeout_s` | pasa a `FAULT` |
+| Fuerza excesiva | `force_limit_n` | pasa a `FAULT` y deja de empujar |
+| Datos no válidos | `check_frame` | rechaza otros marcos, valores no finitos y cuaterniones nulos |
 
-## Qué NO cubre (límites honestos)
+`ee_frame` debe ser igual a `end_effector_frame` de CRISP, o el robot daría un salto al armar. Si se cambia el
+TCP, hay que cambiarlo en los dos.
 
-- No sustituye a la **seta de emergencia** ni a las protecciones del propio robot.
-- El gate y el feedback son nodos Python **fuera del lazo de 1 kHz**. Si el proceso se cuelga, el controlador
-  sigue persiguiendo el último objetivo; lo que acota la fuerza en ese caso son la **rigidez y el recorte
-  de error** de CRISP (fuerza máx. ≈ rigidez × recorte). Un vigilante dentro del propio controlador es el
-  siguiente paso si hace falta más garantía.
-- La fuerza es una **estimación** de los sensores de par del FR3. Configura carga (`SetLoad`), TCP y umbrales
-  de colisión antes de tocar nada.
-- Los valores por defecto no están validados en vuestro robot. Todo con **fantoma**, nunca con personas
-  sin aprobación ética y análisis de riesgos.
+## `wrench_feedback`
 
-## Contrato con el equipo del Omni
+Parte de la fuerza externa que **estima** el FR3 con sus sensores de par:
 
-| Topic | Tipo | Sentido | Notas |
-|---|---|---|---|
-| `/teleop/target_pose_raw` | `PoseStamped` | teleop → gate | `frame_id` = `base_frame`; acepta publicador reliable o best_effort; cuaterniones normalizados |
-| `/teleop/measured_pose` | `PoseStamped` | gate → teleop | pose del efector; úsala para calcular el objetivo al soltar el embrague |
-| `/teleop/haptic_wrench` | `WrenchStamped` | feedback → teleop | fuerza ya filtrada, escalada y saturada para el Omni (par = 0) |
-| `/teleop/contact_wrench` | `WrenchStamped` | feedback → gate | fuerza física en N, solo para el vigilante |
-| `/teleop/status` | `String` | gate → todos | `DISARMED`, `WAITING_INPUT`, `TRACKING`, `HOLD_TIMEOUT`, `FAULT:<motivo>` |
+1. resta el sesgo medido con `/wrench_feedback/zero_bias` (el lanzador lo hace al arrancar);
+2. filtra el ruido (`lpf_cutoff_hz`);
+3. publica la fuerza física en `/teleop/contact_wrench`, para el gate y la interfaz;
+4. publica en `/teleop/haptic_wrench` la del Omni: descarta lo menor que `haptic_deadband_n`, multiplica por
+   `haptic_scale` y limita a `haptic_max_force_n`.
 
-Un solo publicador por topic hacia CRISP: **no publiques a mano en `<controlador>/target_pose`**.
-CRISP ignora los mensajes si detecta más de un publicador.
+Si dejan de llegar datos, envía cero al Omni y el gate pasa a fallo. El sentido de la fuerza se ajusta en
+`omni_teleop.yaml`; aquí `haptic_sign` se deja en `1.0`.
+
+## `gripper_button`
+
+Cada orden en `/teleop/gripper_toggle`, que envía `omni_teleop` al pulsar `back`, alterna abrir y cerrar.
+
+- Solo actúa con el gate armado; si no, descarta la orden.
+- Ignora órdenes mientras la pinza se mueve, y abandona las que no responden en unos segundos.
+- Un movimiento ya iniciado termina aunque se desarme.
+
+## Controlador
+
+`config/controllers_crisp.yaml` define la rigidez de CRISP (`k_pos_*`, `k_rot_*`). Más rigidez sigue mejor las
+órdenes y empuja más fuerte. Con el gate en marcha, la fuerza máxima es aproximadamente **rigidez × adelanto**:
+600 N/m × 0.02 m = 12 N, y 20 Nm/rad × 10° ≈ 3.5 Nm.
+
+## Lo que no cubre
+
+- No sustituye a la **seta** ni a las protecciones del robot.
+- Son nodos Python, fuera del bucle de control de 1 kHz. Si el gate se cuelga, CRISP sigue yendo al último
+  objetivo, y solo limitan la fuerza la rigidez y el recorte de error (`error_clip`).
+- La caja vigila la **punta**, no el codo ni el resto del brazo.
+- No hay límites articulares propios: si una articulación llega a su tope, para el robot.
+- Con una herramienta distinta de la pinza hay que configurar su carga y su TCP, o la fuerza será errónea.
+
+## Pruebas
+
+```bash
+cd ~/fr3_omni_ws/src/teleop/fr3_teleop_support && python3 -m pytest -q test
+```

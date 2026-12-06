@@ -283,7 +283,7 @@ class ForceRamp:
 class PoseRateLimiter:
     """Limita la velocidad lineal/angular del objetivo publicado.
 
-    Defensa en profundidad: el gate ya limita a 0.10 m/s y 0.5 rad/s, pero
+    Defensa en profundidad: el gate ya limita la velocidad, pero
     si el gate fallase, el objetivo que sale de este nodo tampoco da saltos.
     """
 
