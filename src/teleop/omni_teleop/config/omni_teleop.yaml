@@ -15,7 +15,7 @@ omni_teleop:
     button_index: 0                            # índice en Joy.buttons
     button_invert: false
     button_qos_reliable: true                  # false si el driver publica el botón BEST_EFFORT
-    omni_back_topic: /arm/back                 # pinza (al soltar) y, junto a front, cambio de modo
+    omni_back_topic: /arm/back                 # boton de la pinza
     gripper_topic: /teleop/gripper_toggle      # orden a la pinza (PC del robot)
     omni_force_topic: /arm/servo_cf            # [VERIFICAR] nombre
     omni_force_msg_type: WrenchStamped         # [VERIFICAR] WrenchStamped | Wrench | Vector3Stamped
@@ -32,22 +32,23 @@ omni_teleop:
     publish_rate_hz: 200.0
 
     # ---------------- Mapeo ----------------
-    position_scale: 1.0                        # modo GRUESO
-    rot_scale: 1.0                             # modo GRUESO (solo en orientation_mode: relative)
-    # Pulsar front y back A LA VEZ cambia entre modo fino y grueso
-    start_fine: true                           # arrancar en modo fino
-    fine_position_scale: 0.3
-    fine_rot_scale: 0.4
-    fine_max_lin_speed_mps: 0.05
-    orientation_mode: relative                    # fixed | relative
+    position_scale: 1.0                        # 1.0 = el robot recorre lo mismo que la mano
+    rot_scale: 1.0                             # en orientation_mode relative y wrist
+    orientation_mode: wrist                     # fixed | relative | wrist
+    # wrist: cada articulación de la muñeca del Omni mueve un solo giro de la pinza
+    #   horquilla (yaw) -> izquierda/derecha | inclinar (pitch) -> adelante/atrás | roll -> eje propio
+    omni_joint_topic: /arm/measured_js
+    wrist_joint_names: [yaw, pitch, roll]
+    wrist_signs: [1.0, 1.0, 1.0]                # -1.0 invierte ese giro; 0.0 lo desactiva
     # Rotación Omni -> fr3_link0 (v_base = R · v_omni). [VERIFICAR] depende de
     # cómo estén colocados el Omni y el operador respecto al robot.
+    # wrist_axis y tilt_frame_rpy solo se usan en orientation_mode: relative
     # Punta del lápiz en su propio marco (medido en el Omni real). Girar el lápiz sobre sí
     # mismo gira la pinza sobre su eje. [0.0, 0.0, 0.0] = todo respecto a la sala.
     wrist_axis: [0.0, 0.0, -1.0]
-    # El lápiz apunta hacia delante y la pinza hacia abajo: con pitch 90° la punta del lápiz a
-    # izquierda/derecha inclina la pinza a ese lado. [0.0, 0.0, 0.0] = mismo eje que en la sala.
-    tilt_frame_rpy: [0.0, 1.5707963, 0.0]
+    # [0.0, 1.5707963, 0.0]: mover la punta del lápiz a un lado INCLINA la pinza (en vez de
+    # girarla en vertical). Probado en el robot: le cuesta seguirlo.
+    tilt_frame_rpy: [0.0, 0.0, 0.0]
     omni_to_base_mode: rpy                     # rpy | matrix
     # Medido en el Omni real: driver x=derecha, y=arriba, z=hacia el operador
     # -> fr3_link0: adelante=+x, izquierda=+y, arriba=+z
@@ -75,7 +76,7 @@ omni_teleop:
     status_timeout_s: 0.5                      # sin /teleop/status no se engancha
     reindex_keep_m: 0.02                       # al enganchar, partir del último objetivo
     reindex_keep_rad: 0.175                    # si está así de cerca de la pose medida
-    max_lin_speed_mps: 0.10                    # modo GRUESO; igual que el limite del gate
+    max_lin_speed_mps: 0.10                    # igual que el limite del gate
     max_ang_speed_radps: 0.5
     check_single_publisher: true
     shutdown_zero_count: 10

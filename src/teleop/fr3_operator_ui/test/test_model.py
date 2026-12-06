@@ -9,7 +9,7 @@ def ready(**kw):
     s = Snapshot(gate_status="DISARMED", gate_status_t=NOW, measured_p=(0.5, 0.0, 0.5),
                  measured_t=NOW, contact_force=0.2, contact_t=NOW, gripper_width=0.078,
                  gripper_t=NOW, omni_publishers=1, clutch_pressed=False, omni_state="HOLD",
-                 omni_state_t=NOW, omni_mode="FINO", teleop_publishers=1, controller_ready=True)
+                 omni_state_t=NOW, teleop_publishers=1, controller_ready=True)
     for k, v in kw.items():
         setattr(s, k, v)
     return s
@@ -76,11 +76,9 @@ def test_edge_warning_only_when_armed():
 
 
 def test_parse_omni_log():
-    assert parse_omni_log("[HOLD] [FINO] in: omni 1000 Hz") == ("HOLD", "FINO")
-    assert parse_omni_log("Estado: ENGAGED") == ("ENGAGED", None)
-    assert parse_omni_log("Modo GRUESO: suelta los botones y pulsa el clutch") == (None, "GRUESO")
-    assert parse_omni_log("omni_teleop listo: 200 Hz, modo FINO, escala") == (None, "FINO")
-    assert parse_omni_log("otra cosa") == (None, None)
+    assert parse_omni_log("[HOLD] in: omni 480 Hz") == "HOLD"
+    assert parse_omni_log("Estado: ENGAGED") == "ENGAGED"
+    assert parse_omni_log("otra cosa") is None
 
 
 def test_translations_and_grams():
@@ -109,10 +107,10 @@ def test_old_omni_rate_falls_back_to_publishers():
 
 
 def test_parse_omni_health_inhibit_is_not_permanent():
-    line = "[HOLD] [FINO] in: omni 480 Hz, measured 200 Hz"
+    line = "[HOLD] in: omni 480 Hz, measured 200 Hz"
     assert parse_omni_health(line) == (480, False)
     assert parse_omni_health(line + " | INHIBIDO") == (480, True)
     assert parse_omni_health("2 publicadores en /teleop/target_pose_raw (debe haber 1).") == (None, True)
-    assert parse_omni_health("omni_teleop listo: 200 Hz, modo FINO") == (None, False)
+    assert parse_omni_health("omni_teleop listo: 200 Hz") == (None, False)
     assert parse_omni_health("Estado: HOLD") == (None, None)
 

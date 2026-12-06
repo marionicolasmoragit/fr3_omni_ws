@@ -334,7 +334,9 @@ class PoseRateLimiter:
 class TeleopParams:
     position_scale: float = 0.5
     rot_scale: float = 0.5
-    orientation_mode: str = 'fixed'          # 'fixed' | 'relative'
+    orientation_mode: str = 'fixed'          # 'fixed' | 'relative' | 'wrist'
+    # Modo 'wrist': sentido de cada articulación de la muñeca (horquilla, inclinación, giro)
+    wrist_signs: np.ndarray = field(default_factory=lambda: np.ones(3))
     R_omni_to_base: np.ndarray = field(default_factory=lambda: np.eye(3))
     units_scale: float = 1.0                 # unidades del driver -> m
     ema_alpha: float = 1.0
@@ -354,11 +356,6 @@ class TeleopParams:
     status_timeout_s: float = 0.5            # frescura de /teleop/status
     reindex_keep_m: float = 0.02             # al enganchar, conservar el último objetivo
     reindex_keep_rad: float = 0.175          # si está así de cerca de la pose medida
-    # Modo fino. El modo grueso usa position_scale, rot_scale y max_lin_speed_mps
-    fine_position_scale: float = 0.3
-    fine_rot_scale: float = 0.4
-    fine_max_lin_speed_mps: float = 0.05
-    start_fine: bool = False                 # modo al arrancar
     # Dirección de la punta del lápiz en SU marco. Con ella, girar el lápiz sobre
     # sí mismo gira la herramienta sobre su eje z. [0, 0, 0] = sin separar ese giro.
     wrist_axis: np.ndarray = field(default_factory=lambda: np.zeros(3))
@@ -377,7 +374,7 @@ class TeleopParams:
                   'measured_jump_rad', 'max_divergence_m', 'max_divergence_rad',
                   'max_lin_speed_mps', 'max_ang_speed_radps',
                   'omni_max_abs_position_m', 'force_rise_rate_nps', 'max_dt_s',
-                  'status_timeout_s', 'fine_position_scale', 'fine_max_lin_speed_mps'):
+                  'status_timeout_s'):
             pos(n)
         for n, top in (('reindex_keep_m', self.max_divergence_m),
                        ('reindex_keep_rad', self.max_divergence_rad)):
@@ -386,10 +383,12 @@ class TeleopParams:
                 raise ValueError(f'{n} debe estar en [0, {top}] (es {v})')
         if not (math.isfinite(self.rot_scale) and self.rot_scale >= 0):
             raise ValueError('rot_scale debe ser >= 0')
-        if not (math.isfinite(self.fine_rot_scale) and self.fine_rot_scale >= 0):
-            raise ValueError('fine_rot_scale debe ser >= 0')
-        if self.orientation_mode not in ('fixed', 'relative'):
-            raise ValueError("orientation_mode debe ser 'fixed' o 'relative'")
+        if self.orientation_mode not in ('fixed', 'relative', 'wrist'):
+            raise ValueError("orientation_mode debe ser 'fixed', 'relative' o 'wrist'")
+        signs = as_vec3(self.wrist_signs)
+        if signs is None or not np.all(np.isin(signs, (-1.0, 0.0, 1.0))):
+            raise ValueError('wrist_signs necesita 3 valores: +1, -1 o 0 (sin usar)')
+        self.wrist_signs = signs
         if not (0.0 < self.ema_alpha <= 1.0):
             raise ValueError('ema_alpha debe estar en (0, 1]')
         if self.haptic_sign not in (1.0, -1.0, 1, -1):
@@ -458,15 +457,12 @@ class TeleopCore:
         self.button_pressed = False
         self.button_seen = False        # aún no ha llegado ningún mensaje del botón
         self.back_pressed: Optional[bool] = None   # segundo botón; None = sin mensajes
-        self._back_for_gripper = False  # la pulsación en curso puede mover la pinza
-        self._chord_done = False        # ya se cambió de modo en esta pulsación
-        self._events: List[str] = []    # avisos pendientes para el siguiente step()
-        self.fine = bool(params.start_fine)
-        self._apply_speed()
-
         self.omni_p = None
         self.omni_q = None
         self.omni_t: Optional[float] = None
+        self.wrist = None               # [horquilla, inclinación, giro] en rad (modo 'wrist')
+        self.wrist_t: Optional[float] = None
+        self.wrist0 = None
         self.meas_p = None
         self.meas_q = None
         self.meas_t: Optional[float] = None
@@ -511,56 +507,30 @@ class TeleopCore:
         self.omni_t = t
         return None
 
+    def update_wrist(self, angles_raw, t: float) -> Optional[str]:
+        """Ángulos [horquilla, inclinación, giro] de la muñeca del Omni, en rad."""
+        a = as_vec3(angles_raw)
+        if a is None:
+            return 'articulaciones de la muñeca no finitas o mal formadas'
+        if self.wrist_t is None or (t - self.wrist_t) > self.p.omni_timeout_s:
+            self.wrist = a              # tras un hueco no mezclamos con datos viejos
+        else:
+            self.wrist = (1 - self.p.ema_alpha) * self.wrist + self.p.ema_alpha * a
+        self.wrist_t = t
+        return None
+
     def update_button(self, pressed: bool, t: float) -> None:
         """Botón del clutch (front)."""
-        rising = bool(pressed) and not self.button_pressed
         self.button_pressed = bool(pressed)
         self.button_seen = True
-        if rising and self.back_pressed:
-            self._chord()
 
     def update_back(self, pressed: bool, t: float) -> bool:
         """Segundo botón (back). True => hay que ordenar abrir/cerrar la pinza.
 
-        La pinza actúa al SOLTAR, y solo si durante la pulsación no se tocó el
-        clutch. Pulsar los dos botones a la vez cambia de modo.
+        Actúa al pulsar, y solo si antes se ha visto el botón suelto.
         """
-        pressed = bool(pressed)
-        before, self.back_pressed = self.back_pressed, pressed
-        if pressed and before is not True:
-            # Sin haberlo visto antes suelto no se mueve la pinza
-            self._back_for_gripper = before is False
-            self._chord_done = False
-            if self.button_pressed:
-                self._chord()
-            return False
-        if not pressed and before is True:
-            toggle, self._back_for_gripper = self._back_for_gripper, False
-            return toggle
-        return False
-
-    def _chord(self) -> None:
-        """Los dos botones a la vez: cambia de modo con el robot desenganchado."""
-        self._back_for_gripper = False
-        if self._chord_done:
-            return
-        self._chord_done = True
-        if self.state == State.ENGAGED:
-            # Mantener lo último publicado: cambiar la escala enganchado daría un salto
-            self.hold_p, self.hold_q = self.limiter.p.copy(), self.limiter.q.copy()
-            self.state = State.HOLD
-        self.require_release = True
-        self.fine = not self.fine
-        self._apply_speed()
-        self._events.append(f'Modo {self.mode_name}: suelta los botones y pulsa el clutch')
-
-    @property
-    def mode_name(self) -> str:
-        return 'FINO' if self.fine else 'GRUESO'
-
-    def _apply_speed(self) -> None:
-        self.limiter.v = (self.p.fine_max_lin_speed_mps if self.fine
-                          else self.p.max_lin_speed_mps)
+        before, self.back_pressed = self.back_pressed, bool(pressed)
+        return self.back_pressed and before is False
 
     def update_measured(self, p_raw, q_raw, t: float) -> Optional[str]:
         p = as_vec3(p_raw)
@@ -593,13 +563,26 @@ class TeleopCore:
 
     def _mapped_target(self) -> Tuple[np.ndarray, np.ndarray]:
         dp_omni = self.omni_p - self.omni_p0
-        p_scale = self.p.fine_position_scale if self.fine else self.p.position_scale
-        p_t = self.robot_p0 + p_scale * (self.R @ dp_omni)
+        p_t = self.robot_p0 + self.p.position_scale * (self.R @ dp_omni)
         if self.p.orientation_mode == 'fixed':
             q_t = self.robot_q0.copy()
+        elif self.p.orientation_mode == 'wrist':
+            q_t = self._wrist_orientation()
         else:
             q_t = self._mapped_orientation()
         return p_t, normalize_quat(q_t)
+
+    def _wrist_orientation(self) -> np.ndarray:
+        """Cada articulación de la muñeca del Omni mueve UN solo giro de la herramienta.
+
+        Horquilla -> inclinación izquierda/derecha (eje x de la base), inclinación del
+        lápiz -> adelante/atrás (eje y de la base), giro del lápiz -> eje z de la
+        herramienta. Supone que la herramienta apunta aproximadamente hacia abajo.
+        """
+        a, b, c = self.p.rot_scale * self.p.wrist_signs * (self.wrist - self.wrist0)
+        q = quat_mul(self.robot_q0, quat_from_axis_angle([0.0, 0.0, 1.0], c))
+        q = quat_mul(quat_from_axis_angle([0.0, 1.0, 0.0], b), q)
+        return quat_mul(quat_from_axis_angle([1.0, 0.0, 0.0], a), q)
 
     def _mapped_orientation(self) -> np.ndarray:
         """Orientación objetivo en modo 'relative'.
@@ -608,7 +591,7 @@ class TeleopCore:
         dq_b = qR * dq_o * qR^-1. El giro del lápiz sobre su propio eje se separa y
         se aplica sobre el eje z de la HERRAMIENTA, para que no mueva todo el brazo.
         """
-        scale = self.p.fine_rot_scale if self.fine else self.p.rot_scale
+        scale = self.p.rot_scale
         local = quat_mul(quat_conj(self.omni_q0), self.omni_q)   # en el marco del lápiz
         axis = self.p.wrist_axis
         if np.any(axis):
@@ -630,13 +613,15 @@ class TeleopCore:
 
     # ------------------------------------------------------------ paso
     def step(self, now: float) -> StepResult:
-        events, self._events = self._events, []
+        events: List[str] = []
         dt = 0.0 if self.last_step_t is None else now - self.last_step_t
         dt = min(max(dt, 0.0), self.p.max_dt_s)
         self.last_step_t = now
         zero = np.zeros(3)
 
         omni_ok = self._fresh(self.omni_t, now, self.p.omni_timeout_s)
+        if self.p.orientation_mode == 'wrist':
+            omni_ok = omni_ok and self._fresh(self.wrist_t, now, self.p.omni_timeout_s)
         meas_ok = self._fresh(self.meas_t, now, self.p.measured_timeout_s)
         wrench_ok = self._fresh(self.wrench_t, now, self.p.wrench_timeout_s)
 
@@ -705,6 +690,7 @@ class TeleopCore:
         elif (self.state == State.HOLD and self.button_pressed
               and not self.require_release):
             self.omni_p0, self.omni_q0 = self.omni_p.copy(), self.omni_q.copy()
+            self.wrist0 = None if self.wrist is None else self.wrist.copy()
             self.twist = 0.0
             keep = (float(np.linalg.norm(self.hold_p - self.meas_p)) <= self.p.reindex_keep_m
                     and quat_angle_between(self.hold_q, self.meas_q) <= self.p.reindex_keep_rad)

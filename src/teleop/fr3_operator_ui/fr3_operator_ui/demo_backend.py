@@ -3,7 +3,6 @@
 Teclas (solo en modo demostracion):
   C  pulsar / soltar el boton delantero del mando (clutch)
   G  abrir / cerrar la pinza
-  M  cambiar modo de precision
   F  mantener pulsada: el robot empuja contra algo (sube la fuerza)
   K  cortar / recuperar la conexion con el robot
 """
@@ -20,7 +19,6 @@ class DemoBackend:
     def __init__(self):
         self.t0 = time.monotonic()
         self.s = Snapshot()
-        self.s.omni_mode = "FINO"
         self.s.gripper_width = 0.078
         self.s.measured_p = (0.50, 0.0, 0.45)
         self.state = "DISARMED"
@@ -41,9 +39,6 @@ class DemoBackend:
         elif k == "G" and pressed:
             if self.state != "DISARMED" and not self.state.startswith("FAULT"):
                 self._grip_target = 0.0 if self.s.gripper_width > 0.04 else 0.078
-        elif k == "M" and pressed:
-            self.s.omni_mode = "GRUESO" if self.s.omni_mode == "FINO" else "FINO"
-            self.clutch = False
         elif k == "F":
             self.pushing = pressed
         elif k == "K" and pressed:
@@ -87,7 +82,7 @@ class DemoBackend:
 
         # movimiento suave aleatorio mientras "sigue la mano"
         if engaged:
-            amp = 0.02 if s.omni_mode == "FINO" else 0.06
+            amp = 0.05
             for i in range(3):
                 self.vel[i] = 0.9 * self.vel[i] + random.gauss(0, amp) * dt * 5
             p = [c + v * dt for c, v in zip(s.measured_p, self.vel)]

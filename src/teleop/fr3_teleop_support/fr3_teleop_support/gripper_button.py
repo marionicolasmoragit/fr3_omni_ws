@@ -4,8 +4,7 @@ Corre en el PC del robot (necesita franka_msgs). Lo lanza teleop_support.launch.
     ros2 run fr3_teleop_support gripper_button
 Parametros (config/support_nodes.yaml): command_topic, force_n, open_width_m, speed_mps
 
-- Los botones los interpreta omni_teleop: el boton 'back' pide mover la pinza al
-  soltarlo, salvo que se use junto al clutch para cambiar de modo.
+- Los botones los interpreta omni_teleop: cada pulsacion de 'back' pide mover la pinza.
 - Solo mueve la pinza con el gate ARMADO (estado reciente en /teleop/status).
   Las ordenes con el gate desarmado se descartan, no quedan pendientes.
 - Ignora ordenes mientras la pinza se mueve. Si una orden no responde en un tiempo

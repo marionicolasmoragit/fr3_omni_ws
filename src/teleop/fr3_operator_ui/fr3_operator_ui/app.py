@@ -51,9 +51,6 @@ El robot copia el movimiento. Al soltar el botón, el robot se queda quieto y pu
 la mano con tranquilidad.</li>
 <li><b>Pinza:</b> pulse y suelte el <b>botón trasero</b> para abrirla o cerrarla
 (solo con el control activo).</li>
-<li><b>Precisión:</b> pulse <b>los dos botones a la vez</b> para cambiar entre
-<i>precisión alta</i> (movimientos pequeños) y <i>movimiento amplio</i>. Después suelte
-los dos y vuelva a pulsar el delantero.</li>
 <li><b>Contacto:</b> cuando el robot toque algo notará una ligera resistencia en el lápiz y la
 barra de fuerza subirá. Si se supera el límite, el robot se detiene solo.</li>
 <li><b>Terminar o ante cualquier duda:</b> «Pausar robot» o la <b>barra espaciadora</b>.</li>
@@ -98,7 +95,7 @@ class MainWindow(QWidget):
         self.timer.start(100)
         self.refresh()
         if getattr(self.b, "demo", False):
-            self.log("info", "DEMO: teclas C botón delantero · G pinza · M precisión · "
+            self.log("info", "DEMO: teclas C botón delantero · G pinza · "
                              "F (mantener) fuerza · K cortar conexión.")
 
     # ------------------------------------------------------------------ construccion
@@ -119,7 +116,7 @@ class MainWindow(QWidget):
         head.addWidget(sub)
         if getattr(self.b, "demo", False):
             demo = QLabel(" DEMO ")
-            demo.setToolTip("Teclas: C botón delantero · G pinza · M precisión · "
+            demo.setToolTip("Teclas: C botón delantero · G pinza · "
                             "F (mantener) fuerza · K cortar conexión")
             demo.setStyleSheet(f"background:{W.WARN}; color:#1a1206; border-radius:6px; "
                                "font-weight:bold; padding:4px;")
@@ -219,14 +216,6 @@ class MainWindow(QWidget):
         mando = W.Panel("Mando háptico")
         self.stylus = W.StylusView()
         mando.lay.addWidget(self.stylus)
-        self.lbl_mode = QLabel("")
-        self.lbl_mode.setFont(W.font(15, True))
-        self.lbl_mode_sub = QLabel("")
-        self.lbl_mode_sub.setObjectName("muted")
-        self.lbl_mode_sub.setWordWrap(True)
-        self.lbl_mode_sub.setFont(W.font(12))
-        mando.lay.addWidget(self.lbl_mode)
-        mando.lay.addWidget(self.lbl_mode_sub)
         right.addWidget(mando)
 
         grip = W.Panel("Pinza")
@@ -453,14 +442,6 @@ class MainWindow(QWidget):
         self.lbl_warn.setText("\n".join("⚠ " + w for w in warns))
 
         self.stylus.set(v.clutch, v.moving)
-        if v.mode == "FINO":
-            self.lbl_mode.setText("Precisión: ALTA")
-        elif v.mode == "GRUESO":
-            self.lbl_mode.setText("Precisión: MOVIMIENTO AMPLIO")
-        else:
-            self.lbl_mode.setText("Precisión: —")
-        self.lbl_mode_sub.setText(v.mode_text + " Cambiar: los dos botones a la vez.")
-
         self.grip.set(v.gripper, v.gripper_mm)
         self.ws.set(v.position, s.ws_min, s.ws_max, v.edge_warning is not None)
         self.lbl_edge.setText("⚠ " + v.edge_warning if v.edge_warning else "")
@@ -473,7 +454,7 @@ class MainWindow(QWidget):
     def keyPressEvent(self, e):
         if getattr(self.b, "demo", False) and not e.isAutoRepeat():
             k = e.text().upper()
-            if k in "CGMFK" and k:
+            if k in "CGFK" and k:
                 self.b.key(k, True)
         super().keyPressEvent(e)
 

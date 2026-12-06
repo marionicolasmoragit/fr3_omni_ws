@@ -56,13 +56,11 @@ class OperatorUiNode(Node):
         d("omni_node_name", "omni_teleop")
         d("gate_node", "/teleop_gate")
         d("zero_bias_service", "/wrench_feedback/zero_bias")
-        # Valores por defecto (si no se pueden leer del gate) y escalas de omni_teleop.yaml
+        # Valores por defecto (si no se pueden leer del gate)
         d("force_limit_n", 10.0)
         d("workspace_min", [0.20, -0.60, 0.15])
         d("workspace_max", [0.80, 0.60, 1.00])
         d("gripper_open_width_m", 0.078)
-        d("fine_position_scale", 0.3)
-        d("position_scale", 1.0)
         gp = lambda n: self.get_parameter(n).value  # noqa: E731
 
         self._lock = threading.Lock()
@@ -71,8 +69,6 @@ class OperatorUiNode(Node):
             ws_min=tuple(float(x) for x in gp("workspace_min")),
             ws_max=tuple(float(x) for x in gp("workspace_max")),
             open_width=float(gp("gripper_open_width_m")),
-            fine_scale=float(gp("fine_position_scale")),
-            coarse_scale=float(gp("position_scale")),
         )
         self.replies = queue.Queue()
         self.target_topic = gp("target_topic")
@@ -164,12 +160,10 @@ class OperatorUiNode(Node):
     def _on_rosout(self, msg):
         if msg.name.split(".")[-1] != self.omni_node:
             return
-        state, mode = parse_omni_log(msg.msg)
+        state = parse_omni_log(msg.msg)
         kw = {}
         if state:
             kw.update(omni_state=state, omni_state_t=time.monotonic())
-        if mode:
-            kw["omni_mode"] = mode
         rate, inhibited = parse_omni_health(msg.msg)
         if rate is not None:
             kw.update(omni_rate=rate, omni_rate_t=time.monotonic())

@@ -80,6 +80,4 @@ llamado `arm`, por eso se copia `Default Device`. La configuración se guarda en
 
 Botones del Omni:
 - `front` = clutch.
-- `back` = abrir/cerrar pinza. Actúa **al soltar**, solo con el gate armado.
-- **Los dos a la vez** = cambiar entre modo **fino** (al arrancar) y **grueso**. Después suelta los dos
-  y pulsa el clutch. Escalas y velocidad de cada modo en `omni_teleop.yaml`.
+- `back` = abrir/cerrar pinza (cada pulsación, solo con el gate armado).

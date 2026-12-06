@@ -46,9 +46,8 @@ ARM_ERRORS = {
         "No llega la medida de fuerza del robot. Avise al técnico.",
 }
 
-_STATS_RE = re.compile(r"^\[(WAIT_DATA|HOLD|ENGAGED)\] \[(FINO|GRUESO)\]")
+_STATS_RE = re.compile(r"^\[(WAIT_DATA|HOLD|ENGAGED)\] in:")
 _STATE_RE = re.compile(r"^Estado: (WAIT_DATA|HOLD|ENGAGED)\b")
-_MODE_RE = re.compile(r"\b[Mm]odo (FINO|GRUESO)\b")
 
 
 def grams(force_n: float) -> int:
@@ -62,19 +61,10 @@ def translate_arm_reply(success: bool, message: str) -> str:
     return ARM_ERRORS.get(message.strip(), f"No se ha podido activar: {message}")
 
 
-def parse_omni_log(msg: str) -> Tuple[Optional[str], Optional[str]]:
-    """Extrae (estado, modo) de una linea del log de omni_teleop. None si no aparece."""
-    m = _STATS_RE.match(msg)
-    if m:
-        return m.group(1), m.group(2)
-    state = mode = None
-    m = _STATE_RE.match(msg)
-    if m:
-        state = m.group(1)
-    m = _MODE_RE.search(msg)
-    if m:
-        mode = m.group(1)
-    return state, mode
+def parse_omni_log(msg: str) -> Optional[str]:
+    """Estado (WAIT_DATA | HOLD | ENGAGED) de una linea del log de omni_teleop, o None."""
+    m = _STATS_RE.match(msg) or _STATE_RE.match(msg)
+    return m.group(1) if m else None
 
 
 _RATE_RE = re.compile(r"\] in: omni (\d+) Hz")
@@ -109,7 +99,6 @@ class Snapshot:
     clutch_pressed: Optional[bool] = None         # boton delantero (/arm/front)
     omni_state: Optional[str] = None              # WAIT_DATA | HOLD | ENGAGED (omni_teleop)
     omni_state_t: Optional[float] = None
-    omni_mode: Optional[str] = None               # FINO | GRUESO
     omni_inhibited: bool = False
     teleop_publishers: int = 0                    # publicadores de /teleop/target_pose_raw
     controller_ready: bool = False                # alguien escucha /target_pose (CRISP)
@@ -118,8 +107,6 @@ class Snapshot:
     ws_max: Tuple[float, float, float] = (0.80, 0.60, 1.00)
     force_limit: float = 10.0
     open_width: float = 0.078
-    fine_scale: float = 0.3
-    coarse_scale: float = 1.0
 
 
 @dataclass
@@ -147,8 +134,6 @@ class View:
     force_text: str
     gripper: Optional[str]     # abierta | cerrada | None
     gripper_mm: Optional[float]
-    mode: Optional[str]        # FINO | GRUESO | None
-    mode_text: str
     clutch: Optional[bool]
     moving: bool
     position: Optional[Tuple[float, float, float]]
@@ -245,15 +230,6 @@ def build_view(s: Snapshot, now: float) -> View:
         gripper_mm = s.gripper_width * 1000.0
         gripper = "abierta" if s.gripper_width >= 0.5 * s.open_width else "cerrada"
 
-    # ---- precision
-    mode = s.omni_mode
-    if mode == "FINO":
-        mode_text = f"Movimientos pequeños: el robot recorre el {s.fine_scale * 100:.0f} % que su mano."
-    elif mode == "GRUESO":
-        mode_text = f"Movimientos amplios: el robot recorre el {s.coarse_scale * 100:.0f} % que su mano."
-    else:
-        mode_text = "Desconocido hasta que arranque el programa del mando."
-
     # ---- fase
     can_activate = False
     hint = ""
@@ -321,7 +297,7 @@ def build_view(s: Snapshot, now: float) -> View:
         can_activate=can_activate, activate_hint=hint,
         can_calibrate=comm_ok and not armed and by["force"].ok,
         force=f, force_ratio=min(max(ratio, 0.0), 1.2), force_level=level, force_text=ftext,
-        gripper=gripper, gripper_mm=gripper_mm, mode=mode, mode_text=mode_text,
+        gripper=gripper, gripper_mm=gripper_mm,
         clutch=s.clutch_pressed, moving=moving, position=p,
         edge_warning=edge_warning(p, s.ws_min, s.ws_max) if armed else None,
         warnings=warnings,
@@ -365,9 +341,6 @@ class EventTracker:
                     out.append(("error" if c.critical else "warn", f"{c.label}: {c.detail}"))
         if v.gripper and p.gripper and v.gripper != p.gripper:
             out.append(("info", f"Pinza {v.gripper}."))
-        if v.mode and p.mode and v.mode != p.mode:
-            out.append(("info", "Modo de precisión: " +
-                         ("PRECISO." if v.mode == "FINO" else "AMPLIO.")))
         if v.force_level == "high" and self.prev_force_level != "high":
             out.append(("warn", f"Fuerza de contacto alta ({v.force:.1f} N)."))
         self.prev_force_level = v.force_level

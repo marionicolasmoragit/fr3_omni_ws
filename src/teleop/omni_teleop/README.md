@@ -69,24 +69,33 @@ Para el contenedor:
 
 Para parar: suelta el clutch, desarma el gate y haz Ctrl-C en el nodo. Al cerrar, el nodo envía 10 ceros de fuerza al Omni.
 
-## Botones y modos
+## Botones
 
-| Acción | Resultado |
+| Botón | Resultado |
 |---|---|
-| `front` (clutch) | engancha mientras está pulsado |
-| soltar `back` sin haber tocado `front` | ordena abrir/cerrar la pinza (`gripper_topic`) |
-| `front` y `back` a la vez | cambia entre modo fino y grueso; desengancha hasta soltar y volver a pulsar |
+| `front` (clutch) | el robot sigue la mano mientras está pulsado |
+| `back` | cada pulsación ordena abrir/cerrar la pinza (`gripper_topic`) |
 
-El modo fino usa `fine_position_scale`, `fine_rot_scale` y `fine_max_lin_speed_mps`; el grueso,
-`position_scale`, `rot_scale` y `max_lin_speed_mps`. El nodo arranca según `start_fine` y muestra el
-modo en el log. Como el driver solo publica los botones cuando cambian, la primera pulsación de `back`
-tras arrancar no mueve la pinza.
+Como el driver solo publica los botones cuando cambian, la primera pulsación de `back` tras
+arrancar no mueve la pinza.
 
-## Orientación (`orientation_mode: relative`)
+## Orientación (`orientation_mode: wrist`)
 
-- **Inclinar el lápiz** inclina la herramienta (`tilt_frame_rpy`): punta arriba/abajo la lleva
-  adelante/atrás, y punta a izquierda/derecha la inclina a ese lado. Supone que la herramienta
-  apunta hacia abajo.
+Cada articulación de la muñeca del Omni mueve un solo giro de la herramienta (`wrist_signs`):
+
+| Omni | Herramienta |
+|---|---|
+| horquilla (`yaw`) | se inclina a izquierda/derecha |
+| inclinar el lápiz (`pitch`) | se inclina adelante/atrás |
+| girar el lápiz (`roll`) | gira sobre su eje |
+
+Desplazar la mano no cambia la orientación. Supone que la herramienta apunta hacia abajo.
+
+### Alternativa: `relative`
+
+- **Inclinar el lápiz** gira la herramienta en el mismo sentido respecto a la sala. Con
+  `tilt_frame_rpy: [0.0, 1.5707963, 0.0]`, mover la punta a un lado la inclina en vez de girarla en
+  vertical.
 - **Girar el lápiz sobre su eje** (`wrist_axis`) gira la herramienta sobre su propio eje z, sin
   mover el resto del brazo más de lo necesario.
 

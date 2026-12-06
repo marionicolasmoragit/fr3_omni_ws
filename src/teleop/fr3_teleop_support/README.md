@@ -70,7 +70,7 @@ Si los nombres de marcos son otros, cámbialos en los dos YAML:
 ## Pinza (`gripper_button`)
 
 Cada orden en `/teleop/gripper_toggle` alterna abrir y cerrar la pinza Franka. La envía `omni_teleop`
-al soltar el botón `back` del Omni (salvo cuando se usa junto al clutch para cambiar de modo).
+con cada pulsación del botón `back` del Omni.
 Solo actúa con el gate armado y necesita el nodo `franka_gripper` (bringup con `load_gripper:=true`).
 Parámetros en `config/support_nodes.yaml`.
 

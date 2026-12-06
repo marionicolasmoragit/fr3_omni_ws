@@ -38,6 +38,7 @@ class Sim:
         self.send_omni = True
         self.send_meas = True
         self.status = 'TRACKING'       # None = no llega /teleop/status
+        self.wrist = None              # articulaciones de la muñeca (modo 'wrist')
         if button_msg:                 # el driver ya ha publicado el clutch suelto
             self.c.update_button(False, t0)
 
@@ -47,6 +48,8 @@ class Sim:
             self.t += DT
             if self.send_omni:
                 self.c.update_omni(self.omni_p, self.omni_q, self.t)
+            if self.wrist is not None:
+                self.c.update_wrist(self.wrist, self.t)
             if self.send_meas:
                 self.c.update_measured(self.meas_p, self.meas_q, self.t)
             if self.status is not None:
@@ -494,87 +497,20 @@ def test_reengage_far_target_uses_measured():
     assert r.state == State.ENGAGED and np.allclose(r.target_p, P_ROBOT)
 
 
-# ---------------------------------------------------------------- modos y botones
-def mode_sim(**kw):
-    s = Sim(make_core(start_fine=True, position_scale=1.0, fine_position_scale=0.2, **kw))
-    s.c.update_back(False, s.t)
-    s.tick()
-    return s
-
-
-def back(s, v):
-    return s.c.update_back(v, s.t)
-
-
-def test_back_moves_gripper_only_on_release():
-    s = mode_sim()
-    assert back(s, True) is False
-    assert back(s, False) is True
-    assert s.c.fine
+# ---------------------------------------------------------------- pinza
+def test_back_moves_gripper_on_press_only():
+    s = Sim(make_core())
+    assert s.c.update_back(False, s.t) is False
+    assert s.c.update_back(True, s.t) is True
+    assert s.c.update_back(True, s.t) is False       # mantenido: no repite
+    assert s.c.update_back(False, s.t) is False
 
 
 def test_first_back_message_pressed_does_not_move_gripper():
     s = Sim(make_core())
     assert s.c.update_back(True, s.t) is False
-    assert s.c.update_back(False, s.t) is False
-
-
-@pytest.mark.parametrize('order', ['front_first', 'back_first'])
-def test_chord_toggles_mode_once_without_gripper(order):
-    s = mode_sim()
-    if order == 'front_first':
-        s.press()
-        s.tick()
-        back(s, True)
-    else:
-        back(s, True)
-        s.press()
-    r = s.tick(5)
-    assert not s.c.fine and r.state == State.HOLD
-    s.press(False)
-    s.press()                                    # re-pulsar sin soltar back no vuelve a cambiar...
-    assert not s.c.fine
-    s.press(False)
-    assert back(s, False) is False               # ...ni mueve la pinza
-    assert back(s, True) is False and back(s, False) is True
-
-
-def test_chord_while_engaged_does_not_jump():
-    s = mode_sim()
-    s.press()
-    s.tick()
-    s.omni_p = np.array([0.05, 0, 0])
-    before = s.tick().target_p
-    s.meas_p = before.copy()
-    back(s, True)
-    r = s.tick(3)
-    assert r.state == State.HOLD and np.allclose(r.target_p, before)
-    s.press(False)
-    back(s, False)
-    s.tick()
-    s.press()
-    assert np.allclose(s.tick().target_p, before)   # reindexa: sin salto
-
-
-@pytest.mark.parametrize('fine,scale', [(True, 0.2), (False, 1.0)])
-def test_mode_sets_position_scale(fine, scale):
-    s = Sim(make_core(start_fine=fine, position_scale=1.0, fine_position_scale=0.2,
-                      fine_max_lin_speed_mps=100.0))
-    s.tick()
-    s.press()
-    s.tick()
-    s.omni_p = np.array([0.02, 0, 0])
-    r = s.tick()
-    assert np.allclose(r.target_p, P_ROBOT + [0.02 * scale, 0, 0])
-
-
-def test_mode_sets_speed_limit():
-    c = TeleopCore(TeleopParams(start_fine=True, fine_max_lin_speed_mps=0.02,
-                                max_lin_speed_mps=0.08))
-    assert c.limiter.v == 0.02
-    c.update_button(True, 1.0)
-    c.update_back(True, 1.0)
-    assert c.limiter.v == 0.08
+    s.c.update_back(False, s.t)
+    assert s.c.update_back(True, s.t) is True
 
 
 # ---------------------------------------------------------------- giro del lápiz
@@ -658,4 +594,56 @@ def test_tilt_to_the_left_moves_tool_tip_to_the_left():
     s.omni_q = quat_mul(left, Q_PEN)
     tip = quat_to_matrix(s.tick(5).target_q)[:, 2]
     assert tip[1] > 0.3 and tip[2] < -0.9 and abs(tip[0]) < 1e-6
+
+
+# ---------------------------------------------------------------- modo muñeca
+def joint_sim(**kw):
+    params = dict(orientation_mode='wrist', rot_scale=1.0, max_divergence_rad=10.0)
+    s = Sim(make_core(**{**params, **kw}))
+    s.meas_q = Q_DOWN.copy()
+    s.wrist = np.array([0.3, -0.2, 1.0])
+    s.tick()
+    s.press()
+    s.tick()
+    return s
+
+
+@pytest.mark.parametrize('joint,axis', [(0, [1, 0, 0]), (1, [0, 1, 0]), (2, None)])
+def test_each_wrist_joint_moves_a_single_rotation(joint, axis):
+    s = joint_sim()
+    s.wrist = s.wrist + np.eye(3)[joint] * math.radians(30)
+    r = s.tick(5)
+    q = quat_from_axis_angle(axis if axis else [0, 0, 1], math.radians(30))
+    expected = quat_mul(q, Q_DOWN) if axis else quat_mul(Q_DOWN, q)
+    assert quat_angle_between(r.target_q, expected) < 1e-6
+    if axis is None:                                   # girar el lápiz no inclina
+        assert np.allclose(quat_to_matrix(r.target_q)[:, 2], [0, 0, -1])
+
+
+def test_wrist_mode_ignores_stylus_pose_orientation():
+    s = joint_sim()
+    s.omni_q = quat_from_axis_angle([0, 0, 1], 1.0)    # p. ej. al girar la base del Omni
+    assert quat_angle_between(s.tick(5).target_q, Q_DOWN) < 1e-6
+
+
+def test_wrist_signs_and_reindex_without_jump():
+    s = joint_sim(wrist_signs=[-1.0, 0.0, 1.0])
+    s.wrist = s.wrist + [math.radians(20), math.radians(25), 0.0]
+    r = s.tick(5)
+    expected = quat_mul(quat_from_axis_angle([1, 0, 0], math.radians(-20)), Q_DOWN)
+    assert quat_angle_between(r.target_q, expected) < 1e-6
+    s.meas_q = r.target_q.copy()
+    s.press(False)
+    s.tick()
+    s.wrist = s.wrist + [0.5, 0.0, 0.0]                # recolocar la muñeca suelto
+    s.tick()
+    s.press()
+    assert quat_angle_between(s.tick().target_q, r.target_q) < 1e-6
+
+
+def test_wrist_mode_needs_fresh_joints():
+    s = joint_sim()
+    s.wrist = None
+    r = s.tick(int(0.1 / DT))
+    assert r.state == State.WAIT_DATA and not r.publish_target
 

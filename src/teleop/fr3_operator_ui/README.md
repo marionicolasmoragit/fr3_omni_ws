@@ -47,8 +47,7 @@ Modo demostración, sin robot ni Omni (dentro del contenedor, con permiso de pan
 ros2 run fr3_operator_ui operator_ui --demo
 ```
 
-Se simula todo con el teclado. **C**: botón delantero del mando. **G**: pinza. **M**: precisión.
-**F** (mantener): fuerza de contacto. **K**: cortar la conexión.
+Se simula todo con el teclado. **C**: botón delantero del mando. **G**: pinza. **F** (mantener): fuerza de contacto. **K**: cortar la conexión.
 
 ## Qué hace y qué no
 
@@ -60,7 +59,6 @@ Se simula todo con el teclado. **C**: botón delantero del mando. **G**: pinza. 
 | Fuerza de contacto | `/teleop/contact_wrench` (N, sin escalar) y límite `force_limit_n` del gate |
 | Pinza | `/franka_gripper/joint_states` |
 | Botón delantero | `/arm/front` |
-| Precisión fina / amplia | log de `omni_teleop` en `/rosout` (`[HOLD] [FINO] ...`, `Modo GRUESO: ...`) |
 | Mando conectado | frecuencia de pose que indica `omni_teleop` en `/rosout`; si no está en marcha, publicadores de `/arm/measured_cp` (no se suscribe al driver) |
 | Programa del mando | publicadores de `/teleop/target_pose_raw` |
 | Control del brazo | suscriptores de `/target_pose` (CRISP) |
@@ -82,15 +80,14 @@ Se simula todo con el teclado. **C**: botón delantero del mando. **G**: pinza. 
 ## Ajustes
 
 Parámetros ROS del nodo `operator_ui` (con `--ros-args -p nombre:=valor`):
-`fine_position_scale` (0.3) y `position_scale` (1.0), que deben coincidir con `omni_teleop.yaml`
-para el texto «su mano mueve el robot al 30 %». `force_limit_n`, `workspace_min/max` y
+`force_limit_n`, `workspace_min/max` y
 `gripper_open_width_m` se usan solo si no se pueden leer del gate. Los nombres de los topics
 también son parámetros.
 
 ## Pendiente de comprobar con el robot real
 
-- Que `/rosout` de `omni_teleop` llegue a la interfaz: si no llega, el modo de precisión sale como
-  «—» y el movimiento se deduce del botón delantero.
+- Que `/rosout` de `omni_teleop` llegue a la interfaz: si no llega, el movimiento se deduce del
+  botón delantero.
 - Que `/franka_gripper/joint_states` y la lectura de parámetros del gate (Humble → Jazzy)
   lleguen al portátil.
 - Que «botón delantero» y «botón trasero» correspondan a `/arm/front` y `/arm/back` en vuestro
