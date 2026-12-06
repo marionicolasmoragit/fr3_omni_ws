@@ -38,7 +38,6 @@ class Sim:
         self.send_omni = True
         self.send_meas = True
         self.status = 'TRACKING'       # None = no llega /teleop/status
-        self.wrist = None              # articulaciones de la muñeca (modo 'wrist')
         if button_msg:                 # el driver ya ha publicado el clutch suelto
             self.c.update_button(False, t0)
 
@@ -48,8 +47,6 @@ class Sim:
             self.t += DT
             if self.send_omni:
                 self.c.update_omni(self.omni_p, self.omni_q, self.t)
-            if self.wrist is not None:
-                self.c.update_wrist(self.wrist, self.t)
             if self.send_meas:
                 self.c.update_measured(self.meas_p, self.meas_q, self.t)
             if self.status is not None:
@@ -513,137 +510,109 @@ def test_first_back_message_pressed_does_not_move_gripper():
     assert s.c.update_back(True, s.t) is True
 
 
-# ---------------------------------------------------------------- giro del lápiz
+# ---------------------------------------------------------------- lápiz -> herramienta
 TIP = np.array([0.0, 0.0, -1.0])
-Q_PEN = quat_from_axis_angle([1, 0, 0], math.radians(-25))     # lápiz inclinado, como al cogerlo
-Q_ROBOT = quat_mul(quat_from_axis_angle([0, 1, 0], 0.3), Q_DOWN)
-R_OMNI = rpy_to_matrix(math.pi / 2, 0.0, -math.pi / 2)
+R_OMNI = rpy_to_matrix(math.pi / 2, 0.0, -math.pi / 2)      # la del YAML
+Q_PEN = quat_from_axis_angle([1, 0, 0], math.radians(-30))  # punta adelante y 30° hacia abajo
+TOOLS = {
+    'abajo': Q_DOWN,
+    'inclinada': quat_mul(quat_from_axis_angle([0, 1, 0], -0.6), Q_DOWN),
+    'horizontal': quat_from_axis_angle([0, 1, 0], math.pi / 2),
+}
 
 
-def wrist_sim(**kw):
-    params = dict(orientation_mode='relative', rot_scale=1.0, wrist_axis=TIP,
-                  R_omni_to_base=R_OMNI, max_divergence_rad=10.0)
+def pen_sim(tool=Q_DOWN, pen=Q_PEN, **kw):
+    params = dict(orientation_mode='relative', rot_scale=1.0, R_omni_to_base=R_OMNI,
+                  max_divergence_rad=10.0)
     s = Sim(make_core(**{**params, **kw}))
-    s.omni_q, s.meas_q = Q_PEN.copy(), Q_ROBOT.copy()
+    s.omni_q, s.meas_q = pen.copy(), tool.copy()
     s.tick()
     s.press()
     s.tick()
     return s
 
 
-def rotate_pen(s, deg):
-    """Gira el lápiz sobre su propio eje (marco local)."""
-    s.omni_q = quat_mul(Q_PEN, quat_from_axis_angle(TIP, math.radians(deg)))
-    return s.tick(5)                       # el limitador de velocidad necesita varios pasos
+def turn_pen(s, base_axis, deg):
+    """Gira el lápiz alrededor de un eje expresado en la base del robot."""
+    s.omni_q = quat_mul(quat_from_axis_angle(R_OMNI.T @ np.asarray(base_axis, float),
+                                             math.radians(deg)), s.omni_q)
+    return s.tick(5)                        # el limitador necesita algún paso
 
 
-@pytest.mark.parametrize('deg', [40, -40])
-def test_pen_roll_rotates_only_about_tool_axis(deg):
-    r = rotate_pen(wrist_sim(), deg)
-    expected = quat_mul(Q_ROBOT, quat_from_axis_angle([0, 0, 1], math.radians(deg)))
-    assert quat_angle_between(r.target_q, expected) < 1e-6
-    z = quat_to_matrix(r.target_q)[:, 2]
-    assert np.allclose(z, quat_to_matrix(Q_ROBOT)[:, 2])       # la herramienta no se inclina
+def pen_dir(s):
+    return R_OMNI @ quat_to_matrix(s.omni_q) @ TIP
 
 
-def test_pen_roll_beyond_180_degrees_is_continuous():
-    s = wrist_sim(rot_scale=0.4)
-    for deg in range(0, 261, 10):
-        r = rotate_pen(s, deg)
-    expected = quat_mul(Q_ROBOT, quat_from_axis_angle([0, 0, 1], math.radians(0.4 * 260)))
-    assert quat_angle_between(r.target_q, expected) < 1e-6
+def tool_dir(q):
+    return quat_to_matrix(q)[:, 2]
 
 
-def test_pen_tilt_is_still_applied_in_room_frame():
-    s = wrist_sim()
-    pen_axis = quat_to_matrix(Q_PEN) @ TIP
-    tilt_axis = np.cross(pen_axis, [1.0, 0.0, 0.0])
-    tilt_axis /= np.linalg.norm(tilt_axis)                      # perpendicular al lápiz
-    s.omni_q = quat_mul(quat_from_axis_angle(tilt_axis, math.radians(20)), Q_PEN)
-    r = s.tick()
-    expected = quat_mul(quat_from_axis_angle(R_OMNI @ tilt_axis, math.radians(20)), Q_ROBOT)
+def test_test_pen_points_forward_and_down():
+    s = pen_sim()
+    assert np.allclose(pen_dir(s), [math.cos(math.radians(30)), 0, -0.5])
+
+
+@pytest.mark.parametrize('pen_roll', [0, 90, -130])
+@pytest.mark.parametrize('tool', TOOLS.values(), ids=TOOLS.keys())
+def test_pen_roll_turns_tool_about_its_own_axis(tool, pen_roll):
+    pen = quat_mul(Q_PEN, quat_from_axis_angle(TIP, math.radians(pen_roll)))
+    s = pen_sim(tool, pen)
+    r = turn_pen(s, pen_dir(s), 40)
+    expected = quat_mul(tool, quat_from_axis_angle([0, 0, 1], math.radians(40)))
     assert quat_angle_between(r.target_q, expected) < 1e-6
 
 
-def test_wrist_axis_validation():
-    with pytest.raises(ValueError):
-        TeleopCore(TeleopParams(wrist_axis=[1.0, 0.0]))
+@pytest.mark.parametrize('pen_roll', [0, 90, -130])         # cómo esté girado el lápiz no importa
+@pytest.mark.parametrize('tool_roll', [0, 75])              # ni la pinza
+def test_tilts_with_tool_down(pen_roll, tool_roll):
+    pen = quat_mul(Q_PEN, quat_from_axis_angle(TIP, math.radians(pen_roll)))
+    tool = quat_mul(Q_DOWN, quat_from_axis_angle([0, 0, 1], math.radians(tool_roll)))
+    sin, cos = math.sin(math.radians(20)), math.cos(math.radians(20))
+    s = pen_sim(tool, pen)
+    side = np.cross(pen_dir(s), [0, 1, 0])                  # punta del lápiz a la izquierda
+    r = turn_pen(s, side, 20)
+    assert pen_dir(s)[1] > 0.3 and np.allclose(tool_dir(r.target_q), [0, sin, -cos])
+    s = pen_sim(tool, pen)
+    r = turn_pen(s, [0, -1, 0], 20)                         # punta del lápiz arriba
+    assert pen_dir(s)[2] > -0.5 and np.allclose(tool_dir(r.target_q), [sin, 0, -cos])
 
 
-@pytest.mark.parametrize('room_axis,tool_axis', [
-    ([0, 0, 1], [1, 0, 0]),     # punta del lápiz a un lado -> la herramienta se inclina de lado
-    ([0, 1, 0], [0, 1, 0]),     # punta arriba/abajo -> igual que antes
-])
-def test_tilt_frame_for_tool_pointing_down(room_axis, tool_axis):
-    s = wrist_sim(tilt_frame_rpy=[0.0, math.pi / 2, 0.0], wrist_axis=[0.0, 0.0, 0.0])
-    omni_axis = R_OMNI.T @ np.array(room_axis, dtype=float)
-    s.omni_q = quat_mul(quat_from_axis_angle(omni_axis, math.radians(20)), Q_PEN)
-    r = s.tick(5)
-    expected = quat_mul(quat_from_axis_angle(tool_axis, math.radians(20)), Q_ROBOT)
+def test_aligned_pen_and_tool_copies_rotation_literally():
+    s = pen_sim(pen=matrix_to_quat(R_OMNI.T @ quat_to_matrix(Q_DOWN) @ np.diag([1, -1, -1])))
+    assert np.allclose(pen_dir(s), [0, 0, -1])
+    r = turn_pen(s, [0.6, 0.8, 0], 25)
+    expected = quat_mul(quat_from_axis_angle([0.6, 0.8, 0], math.radians(25)), Q_DOWN)
     assert quat_angle_between(r.target_q, expected) < 1e-6
 
 
-def test_tilt_to_the_left_moves_tool_tip_to_the_left():
-    s = Sim(make_core(orientation_mode='relative', rot_scale=1.0, R_omni_to_base=R_OMNI,
-                      tilt_frame_rpy=[0.0, math.pi / 2, 0.0], max_divergence_rad=10.0))
-    s.omni_q, s.meas_q = Q_PEN.copy(), Q_DOWN.copy()
-    s.tick()
-    s.press()
-    s.tick()
-    left = quat_from_axis_angle(R_OMNI.T @ [0, 0, 1], math.radians(20))   # punta a la izquierda
-    s.omni_q = quat_mul(left, Q_PEN)
-    tip = quat_to_matrix(s.tick(5).target_q)[:, 2]
-    assert tip[1] > 0.3 and tip[2] < -0.9 and abs(tip[0]) < 1e-6
+def test_opposite_pen_and_tool_is_well_defined():
+    up = quat_from_axis_angle([0, 0, 1], 0.0)               # herramienta hacia arriba
+    s = pen_sim(up, matrix_to_quat(R_OMNI.T))               # lápiz hacia abajo
+    assert np.allclose(pen_dir(s), [0, 0, -1])
+    r = turn_pen(s, pen_dir(s), 30)
+    assert np.allclose(tool_dir(r.target_q), [0, 0, 1])
 
 
-# ---------------------------------------------------------------- modo muñeca
-def joint_sim(**kw):
-    params = dict(orientation_mode='wrist', rot_scale=1.0, max_divergence_rad=10.0)
-    s = Sim(make_core(**{**params, **kw}))
-    s.meas_q = Q_DOWN.copy()
-    s.wrist = np.array([0.3, -0.2, 1.0])
-    s.tick()
-    s.press()
-    s.tick()
-    return s
-
-
-@pytest.mark.parametrize('joint,axis', [(0, [1, 0, 0]), (1, [0, 1, 0]), (2, None)])
-def test_each_wrist_joint_moves_a_single_rotation(joint, axis):
-    s = joint_sim()
-    s.wrist = s.wrist + np.eye(3)[joint] * math.radians(30)
-    r = s.tick(5)
-    q = quat_from_axis_angle(axis if axis else [0, 0, 1], math.radians(30))
-    expected = quat_mul(q, Q_DOWN) if axis else quat_mul(Q_DOWN, q)
-    assert quat_angle_between(r.target_q, expected) < 1e-6
-    if axis is None:                                   # girar el lápiz no inclina
-        assert np.allclose(quat_to_matrix(r.target_q)[:, 2], [0, 0, -1])
-
-
-def test_wrist_mode_ignores_stylus_pose_orientation():
-    s = joint_sim()
-    s.omni_q = quat_from_axis_angle([0, 0, 1], 1.0)    # p. ej. al girar la base del Omni
-    assert quat_angle_between(s.tick(5).target_q, Q_DOWN) < 1e-6
-
-
-def test_wrist_signs_and_reindex_without_jump():
-    s = joint_sim(wrist_signs=[-1.0, 0.0, 1.0])
-    s.wrist = s.wrist + [math.radians(20), math.radians(25), 0.0]
-    r = s.tick(5)
-    expected = quat_mul(quat_from_axis_angle([1, 0, 0], math.radians(-20)), Q_DOWN)
-    assert quat_angle_between(r.target_q, expected) < 1e-6
+def test_reengage_does_not_jump():
+    s = pen_sim()
+    r = turn_pen(s, [0, -1, 0], 20)
     s.meas_q = r.target_q.copy()
     s.press(False)
     s.tick()
-    s.wrist = s.wrist + [0.5, 0.0, 0.0]                # recolocar la muñeca suelto
-    s.tick()
+    turn_pen(s, [0.2, 0.5, 0.8], 70)                        # recolocar la mano
     s.press()
     assert quat_angle_between(s.tick().target_q, r.target_q) < 1e-6
 
 
-def test_wrist_mode_needs_fresh_joints():
-    s = joint_sim()
-    s.wrist = None
-    r = s.tick(int(0.1 / DT))
-    assert r.state == State.WAIT_DATA and not r.publish_target
+def test_scaled_roll_is_continuous_beyond_180_degrees():
+    s = pen_sim(rot_scale=0.4)
+    axis = pen_dir(s)
+    for _ in range(26):
+        r = turn_pen(s, axis, 10)
+    expected = quat_mul(Q_DOWN, quat_from_axis_angle([0, 0, 1], math.radians(0.4 * 260)))
+    assert quat_angle_between(r.target_q, expected) < 1e-6
 
+
+def test_stylus_tip_axis_validation():
+    with pytest.raises(ValueError):
+        TeleopCore(TeleopParams(stylus_tip_axis=[1.0, 0.0]))

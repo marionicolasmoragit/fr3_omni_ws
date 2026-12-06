@@ -79,25 +79,20 @@ Para parar: suelta el clutch, desarma el gate y haz Ctrl-C en el nodo. Al cerrar
 Como el driver solo publica los botones cuando cambian, la primera pulsación de `back` tras
 arrancar no mueve la pinza.
 
-## Orientación (`orientation_mode: wrist`)
+## Orientación (`orientation_mode: relative`)
 
-Cada articulación de la muñeca del Omni mueve un solo giro de la herramienta (`wrist_signs`):
+El giro del lápiz desde que se pulsa el clutch se traslada a la herramienta. Como el lápiz se coge
+apuntando hacia delante y la herramienta suele apuntar hacia abajo, **al enganchar se hace
+corresponder el eje del lápiz con el de la herramienta** (la rotación más corta entre ambos):
 
-| Omni | Herramienta |
+| Lápiz | Herramienta |
 |---|---|
-| horquilla (`yaw`) | se inclina a izquierda/derecha |
-| inclinar el lápiz (`pitch`) | se inclina adelante/atrás |
-| girar el lápiz (`roll`) | gira sobre su eje |
+| girarlo sobre su eje | gira sobre su eje |
+| punta a un lado | su punta va a ese lado |
+| punta arriba / abajo | su punta va adelante / atrás (si apunta hacia abajo) |
 
-Desplazar la mano no cambia la orientación. Supone que la herramienta apunta hacia abajo.
-
-### Alternativa: `relative`
-
-- **Inclinar el lápiz** gira la herramienta en el mismo sentido respecto a la sala. Con
-  `tilt_frame_rpy: [0.0, 1.5707963, 0.0]`, mover la punta a un lado la inclina en vez de girarla en
-  vertical.
-- **Girar el lápiz sobre su eje** (`wrist_axis`) gira la herramienta sobre su propio eje z, sin
-  mover el resto del brazo más de lo necesario.
+Si los dos apuntan igual, el giro se copia tal cual. `stylus_tip_axis` es la dirección de la punta en
+el marco del lápiz.
 
 ## 3. Comportamiento del nodo y decisiones de seguridad
 

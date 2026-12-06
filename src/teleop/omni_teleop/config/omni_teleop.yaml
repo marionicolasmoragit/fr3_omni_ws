@@ -33,22 +33,13 @@ omni_teleop:
 
     # ---------------- Mapeo ----------------
     position_scale: 1.0                        # 1.0 = el robot recorre lo mismo que la mano
-    rot_scale: 1.0                             # en orientation_mode relative y wrist
-    orientation_mode: wrist                     # fixed | relative | wrist
-    # wrist: cada articulación de la muñeca del Omni mueve un solo giro de la pinza
-    #   horquilla (yaw) -> izquierda/derecha | inclinar (pitch) -> adelante/atrás | roll -> eje propio
-    omni_joint_topic: /arm/measured_js
-    wrist_joint_names: [yaw, pitch, roll]
-    wrist_signs: [1.0, 1.0, 1.0]                # -1.0 invierte ese giro; 0.0 lo desactiva
+    rot_scale: 1.0                             # 1.0 = la pinza gira lo mismo que el lápiz
+    orientation_mode: relative                 # fixed (no gira) | relative (gira con el lápiz)
+    # Punta del lápiz en su propio marco (medido en el Omni real). Al pulsar el clutch, el eje
+    # del lápiz se hace corresponder con el de la pinza, apunten donde apunten.
+    stylus_tip_axis: [0.0, 0.0, -1.0]
     # Rotación Omni -> fr3_link0 (v_base = R · v_omni). [VERIFICAR] depende de
     # cómo estén colocados el Omni y el operador respecto al robot.
-    # wrist_axis y tilt_frame_rpy solo se usan en orientation_mode: relative
-    # Punta del lápiz en su propio marco (medido en el Omni real). Girar el lápiz sobre sí
-    # mismo gira la pinza sobre su eje. [0.0, 0.0, 0.0] = todo respecto a la sala.
-    wrist_axis: [0.0, 0.0, -1.0]
-    # [0.0, 1.5707963, 0.0]: mover la punta del lápiz a un lado INCLINA la pinza (en vez de
-    # girarla en vertical). Probado en el robot: le cuesta seguirlo.
-    tilt_frame_rpy: [0.0, 0.0, 0.0]
     omni_to_base_mode: rpy                     # rpy | matrix
     # Medido en el Omni real: driver x=derecha, y=arriba, z=hacia el operador
     # -> fr3_link0: adelante=+x, izquierda=+y, arriba=+z

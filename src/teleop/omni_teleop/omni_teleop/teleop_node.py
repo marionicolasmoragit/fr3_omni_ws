@@ -20,7 +20,6 @@ from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from rclpy.qos import (DurabilityPolicy, HistoryPolicy, QoSProfile,
                        ReliabilityPolicy)
-from sensor_msgs.msg import JointState
 from std_msgs.msg import Empty, String
 
 from omni_teleop import msg_adapters as ma
@@ -86,9 +85,7 @@ class OmniTeleopNode(Node):
             status_timeout_s=P['status_timeout_s'],
             reindex_keep_m=P['reindex_keep_m'],
             reindex_keep_rad=P['reindex_keep_rad'],
-            wrist_axis=np.asarray(P['wrist_axis'], dtype=float),
-            wrist_signs=np.asarray(P['wrist_signs'], dtype=float),
-            tilt_frame_rpy=np.asarray(P['tilt_frame_rpy'], dtype=float),
+            stylus_tip_axis=np.asarray(P['stylus_tip_axis'], dtype=float),
         )
         self.core = TeleopCore(params)   # valida y lanza ValueError si algo no cuadra
 
@@ -111,9 +108,6 @@ class OmniTeleopNode(Node):
         # ---- suscripciones (callbacks mínimos: guardar y volver)
         self.create_subscription(ma.pose_class(P['omni_pose_msg_type']),
                                  P['omni_pose_topic'], self._on_omni_pose, QOS_LATEST)
-        if P['orientation_mode'] == 'wrist':
-            self.create_subscription(JointState, P['omni_joint_topic'], self._on_joints,
-                                     QOS_LATEST)
         self.create_subscription(ma.button_class(P['button_msg_type']),
                                  P['omni_button_topic'], self._on_button,
                                  QOS_BUTTON_RELIABLE if P['button_qos_reliable']
@@ -183,11 +177,7 @@ class OmniTeleopNode(Node):
             'position_scale': 0.3,
             'rot_scale': 0.5,
             'orientation_mode': 'fixed',
-            'wrist_axis': [0.0, 0.0, -1.0],
-            'omni_joint_topic': '/arm/measured_js',
-            'wrist_joint_names': ['yaw', 'pitch', 'roll'],
-            'wrist_signs': [1.0, 1.0, 1.0],
-            'tilt_frame_rpy': [0.0, 1.5707963, 0.0],
+            'stylus_tip_axis': [0.0, 0.0, -1.0],
             'omni_to_base_mode': 'rpy',
             'omni_to_base_rpy': [0.0, 0.0, 0.0],
             'omni_to_base_matrix': [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0],
@@ -235,19 +225,6 @@ class OmniTeleopNode(Node):
         if err:
             self.n['rej'] += 1
             self.get_logger().warn(f'Omni rechazado: {err}', throttle_duration_sec=1.0)
-
-    def _on_joints(self, msg):
-        names = self.cfg['wrist_joint_names']
-        values = dict(zip(msg.name, msg.position))
-        if not all(n in values for n in names):
-            self.n['rej'] += 1
-            self.get_logger().warn(f'{self.cfg["omni_joint_topic"]} no trae las articulaciones '
-                                   f'{list(names)}', throttle_duration_sec=2.0)
-            return
-        err = self.core.update_wrist([values[n] for n in names], time.monotonic())
-        if err:
-            self.n['rej'] += 1
-            self.get_logger().warn(err, throttle_duration_sec=1.0)
 
     def _on_button(self, msg):
         self.n['button'] += 1

@@ -126,19 +126,6 @@ def quat_from_axis_angle(axis: Sequence[float], angle: float) -> np.ndarray:
     return np.array([ax[0] * s, ax[1] * s, ax[2] * s, math.cos(angle / 2.0)])
 
 
-def quat_to_axis_angle(q: np.ndarray) -> Tuple[np.ndarray, float]:
-    """Devuelve (eje unitario, ángulo en [0, pi]) eligiendo el camino corto."""
-    q = np.asarray(q, dtype=float)
-    if q[3] < 0:
-        q = -q
-    w = min(1.0, max(-1.0, float(q[3])))
-    angle = 2.0 * math.acos(w)
-    s = math.sqrt(max(0.0, 1.0 - w * w))
-    if s < 1e-9:
-        return np.array([1.0, 0.0, 0.0]), 0.0
-    return q[:3] / s, angle
-
-
 def quat_angle_between(a: np.ndarray, b: np.ndarray) -> float:
     """Ángulo (rad, [0, pi]) de la rotación que lleva a -> b."""
     d = abs(float(np.dot(a, b)))
@@ -165,22 +152,28 @@ def quat_slerp(a: np.ndarray, b: np.ndarray, t: float) -> np.ndarray:
 
 
 def scale_rotation(q: np.ndarray, s: float) -> np.ndarray:
-    """Escala el ángulo de una rotación (eje-ángulo) por s."""
-    axis, angle = quat_to_axis_angle(q)
-    return quat_from_axis_angle(axis, angle * s)
+    """Escala el ángulo de una rotación (eje-ángulo) por s.
 
-
-def swing_twist(q: np.ndarray, axis: np.ndarray) -> Tuple[np.ndarray, float]:
-    """Descompone q = swing * twist. Devuelve (swing, ángulo del twist en (-pi, pi]).
-
-    twist es el giro alrededor de `axis` (unitario) y swing el resto (la inclinación).
+    No elige el camino corto: q y -q son ángulos a y 360°-a. Quien llama mantiene el
+    hemisferio (same_hemisphere) para que el resultado sea continuo al pasar de 180°.
     """
-    q = q if q[3] >= 0 else -q
-    proj = float(np.dot(q[:3], axis))
-    twist = normalize_quat([*(axis * proj), q[3]])
-    if twist is None:                       # inclinación de 180°: no hay giro propio definido
-        return q, 0.0
-    return quat_mul(q, quat_conj(twist)), 2.0 * math.atan2(proj, float(q[3]))
+    n = float(np.linalg.norm(q[:3]))
+    if n < 1e-9:
+        return np.array([0.0, 0.0, 0.0, 1.0])
+    return quat_from_axis_angle(q[:3] / n, 2.0 * math.atan2(n, float(q[3])) * s)
+
+
+def quat_between_vectors(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Rotación más corta que lleva la dirección unitaria a sobre la b."""
+    d = float(np.dot(a, b))
+    if d < -1.0 + 1e-6:                     # opuestas: media vuelta sobre un eje perpendicular
+        axis = np.cross(a, [0.0, 1.0, 0.0])
+        if np.linalg.norm(axis) < 1e-3:
+            axis = np.cross(a, [1.0, 0.0, 0.0])
+        return quat_from_axis_angle(axis, math.pi)
+    q = normalize_quat([*np.cross(a, b), 1.0 + d])
+    assert q is not None
+    return q
 
 
 def same_hemisphere(q_ref: np.ndarray, q: np.ndarray) -> np.ndarray:
@@ -334,9 +327,10 @@ class PoseRateLimiter:
 class TeleopParams:
     position_scale: float = 0.5
     rot_scale: float = 0.5
-    orientation_mode: str = 'fixed'          # 'fixed' | 'relative' | 'wrist'
-    # Modo 'wrist': sentido de cada articulación de la muñeca (horquilla, inclinación, giro)
-    wrist_signs: np.ndarray = field(default_factory=lambda: np.ones(3))
+    orientation_mode: str = 'fixed'          # 'fixed' | 'relative'
+    # Dirección de la punta del lápiz en SU marco. Al enganchar se hace corresponder con
+    # el eje z de la herramienta. [0, 0, 0] = sin alinear (copia literal en la sala).
+    stylus_tip_axis: np.ndarray = field(default_factory=lambda: np.array([0.0, 0.0, -1.0]))
     R_omni_to_base: np.ndarray = field(default_factory=lambda: np.eye(3))
     units_scale: float = 1.0                 # unidades del driver -> m
     ema_alpha: float = 1.0
@@ -356,13 +350,6 @@ class TeleopParams:
     status_timeout_s: float = 0.5            # frescura de /teleop/status
     reindex_keep_m: float = 0.02             # al enganchar, conservar el último objetivo
     reindex_keep_rad: float = 0.175          # si está así de cerca de la pose medida
-    # Dirección de la punta del lápiz en SU marco. Con ella, girar el lápiz sobre
-    # sí mismo gira la herramienta sobre su eje z. [0, 0, 0] = sin separar ese giro.
-    wrist_axis: np.ndarray = field(default_factory=lambda: np.zeros(3))
-    # Rotación [r, p, y] (rad, marco del robot) que se aplica al EJE de las inclinaciones.
-    # El lápiz apunta hacia delante y la herramienta hacia abajo: con pitch = +90°,
-    # mover la punta del lápiz a un lado inclina la herramienta hacia ese lado.
-    tilt_frame_rpy: np.ndarray = field(default_factory=lambda: np.zeros(3))
 
     def validate(self) -> None:
         def pos(name):
@@ -383,25 +370,17 @@ class TeleopParams:
                 raise ValueError(f'{n} debe estar en [0, {top}] (es {v})')
         if not (math.isfinite(self.rot_scale) and self.rot_scale >= 0):
             raise ValueError('rot_scale debe ser >= 0')
-        if self.orientation_mode not in ('fixed', 'relative', 'wrist'):
-            raise ValueError("orientation_mode debe ser 'fixed', 'relative' o 'wrist'")
-        signs = as_vec3(self.wrist_signs)
-        if signs is None or not np.all(np.isin(signs, (-1.0, 0.0, 1.0))):
-            raise ValueError('wrist_signs necesita 3 valores: +1, -1 o 0 (sin usar)')
-        self.wrist_signs = signs
+        if self.orientation_mode not in ('fixed', 'relative'):
+            raise ValueError("orientation_mode debe ser 'fixed' o 'relative'")
         if not (0.0 < self.ema_alpha <= 1.0):
             raise ValueError('ema_alpha debe estar en (0, 1]')
         if self.haptic_sign not in (1.0, -1.0, 1, -1):
             raise ValueError('haptic_sign debe ser +1 o -1')
-        axis = as_vec3(self.wrist_axis)
+        axis = as_vec3(self.stylus_tip_axis)
         if axis is None:
-            raise ValueError('wrist_axis necesita 3 valores finitos')
+            raise ValueError('stylus_tip_axis necesita 3 valores finitos')
         n_axis = float(np.linalg.norm(axis))
-        self.wrist_axis = axis / n_axis if n_axis > EPS_NORM else np.zeros(3)
-        tilt = as_vec3(self.tilt_frame_rpy)
-        if tilt is None:
-            raise ValueError('tilt_frame_rpy necesita 3 valores finitos')
-        self.tilt_frame_rpy = tilt
+        self.stylus_tip_axis = axis / n_axis if n_axis > EPS_NORM else np.zeros(3)
         self.R_omni_to_base = validate_rotation_matrix(self.R_omni_to_base)
 
 
@@ -447,7 +426,6 @@ class TeleopCore:
         self.p = params
         self.R = params.R_omni_to_base
         self.qR = matrix_to_quat(self.R)
-        self.q_tilt = matrix_to_quat(rpy_to_matrix(*params.tilt_frame_rpy))
         self.ema = PoseEma(params.ema_alpha)
         self.ramp = ForceRamp(params.force_rise_rate_nps)
         self.limiter = PoseRateLimiter(params.max_lin_speed_mps, params.max_ang_speed_radps)
@@ -460,9 +438,6 @@ class TeleopCore:
         self.omni_p = None
         self.omni_q = None
         self.omni_t: Optional[float] = None
-        self.wrist = None               # [horquilla, inclinación, giro] en rad (modo 'wrist')
-        self.wrist_t: Optional[float] = None
-        self.wrist0 = None
         self.meas_p = None
         self.meas_q = None
         self.meas_t: Optional[float] = None
@@ -476,7 +451,8 @@ class TeleopCore:
         self.omni_q0 = None
         self.robot_p0 = None
         self.robot_q0 = None
-        self.twist = 0.0                # giro acumulado del lápiz sobre su eje desde el enganche
+        self.q_align = None             # lleva el eje del lápiz al de la herramienta (al enganchar)
+        self.dq_prev = None             # último giro, para la continuidad al pasar de 180°
         self.last_step_t: Optional[float] = None
         self.gate_status = ''
         self.status_t: Optional[float] = None
@@ -505,18 +481,6 @@ class TeleopCore:
             self.ema.reset()   # tras un hueco no mezclamos con datos viejos
         self.omni_p, self.omni_q = self.ema.update(p, q)
         self.omni_t = t
-        return None
-
-    def update_wrist(self, angles_raw, t: float) -> Optional[str]:
-        """Ángulos [horquilla, inclinación, giro] de la muñeca del Omni, en rad."""
-        a = as_vec3(angles_raw)
-        if a is None:
-            return 'articulaciones de la muñeca no finitas o mal formadas'
-        if self.wrist_t is None or (t - self.wrist_t) > self.p.omni_timeout_s:
-            self.wrist = a              # tras un hueco no mezclamos con datos viejos
-        else:
-            self.wrist = (1 - self.p.ema_alpha) * self.wrist + self.p.ema_alpha * a
-        self.wrist_t = t
         return None
 
     def update_button(self, pressed: bool, t: float) -> None:
@@ -566,45 +530,34 @@ class TeleopCore:
         p_t = self.robot_p0 + self.p.position_scale * (self.R @ dp_omni)
         if self.p.orientation_mode == 'fixed':
             q_t = self.robot_q0.copy()
-        elif self.p.orientation_mode == 'wrist':
-            q_t = self._wrist_orientation()
         else:
             q_t = self._mapped_orientation()
         return p_t, normalize_quat(q_t)
 
-    def _wrist_orientation(self) -> np.ndarray:
-        """Cada articulación de la muñeca del Omni mueve UN solo giro de la herramienta.
+    def _align_stylus_with_tool(self) -> None:
+        """Al enganchar: rotación que lleva la dirección del lápiz a la de la herramienta.
 
-        Horquilla -> inclinación izquierda/derecha (eje x de la base), inclinación del
-        lápiz -> adelante/atrás (eje y de la base), giro del lápiz -> eje z de la
-        herramienta. Supone que la herramienta apunta aproximadamente hacia abajo.
+        El lápiz se coge apuntando hacia delante y la herramienta suele apuntar hacia
+        abajo. Sin esto, girar el lápiz sobre su eje inclinaría la herramienta.
         """
-        a, b, c = self.p.rot_scale * self.p.wrist_signs * (self.wrist - self.wrist0)
-        q = quat_mul(self.robot_q0, quat_from_axis_angle([0.0, 0.0, 1.0], c))
-        q = quat_mul(quat_from_axis_angle([0.0, 1.0, 0.0], b), q)
-        return quat_mul(quat_from_axis_angle([1.0, 0.0, 0.0], a), q)
+        self.dq_prev = np.array([0.0, 0.0, 0.0, 1.0])
+        self.q_align = self.dq_prev.copy()
+        if np.any(self.p.stylus_tip_axis):
+            pen = self.R @ quat_to_matrix(self.omni_q0) @ self.p.stylus_tip_axis
+            tool = quat_to_matrix(self.robot_q0)[:, 2]
+            self.q_align = quat_between_vectors(pen, tool)
 
     def _mapped_orientation(self) -> np.ndarray:
-        """Orientación objetivo en modo 'relative'.
+        """Giro del lápiz desde el enganche, trasladado a la herramienta.
 
-        La inclinación del lápiz se aplica respecto a la sala (marco base del robot):
-        dq_b = qR * dq_o * qR^-1. El giro del lápiz sobre su propio eje se separa y
-        se aplica sobre el eje z de la HERRAMIENTA, para que no mueva todo el brazo.
+        Se expresa en la base del robot (qR), se lleva al eje de la herramienta (q_align)
+        y se aplica a la orientación que tenía el robot al enganchar.
         """
-        scale = self.p.rot_scale
-        local = quat_mul(quat_conj(self.omni_q0), self.omni_q)   # en el marco del lápiz
-        axis = self.p.wrist_axis
-        if np.any(axis):
-            local, angle = swing_twist(local, axis)
-            # continuidad: el lápiz gira más de 180° en cada sentido
-            self.twist += math.remainder(angle - self.twist, 2.0 * math.pi)
-        dq_o = quat_mul(quat_mul(self.omni_q0, local), quat_conj(self.omni_q0))
-        dq_b = quat_mul(quat_mul(self.qR, dq_o), quat_conj(self.qR))
-        dq_b = quat_mul(quat_mul(self.q_tilt, dq_b), quat_conj(self.q_tilt))
-        q_t = quat_mul(scale_rotation(dq_b, scale), self.robot_q0)
-        if np.any(axis):
-            q_t = quat_mul(q_t, quat_from_axis_angle([0.0, 0.0, 1.0], scale * self.twist))
-        return q_t
+        dq_o = quat_mul(self.omni_q, quat_conj(self.omni_q0))
+        self.dq_prev = same_hemisphere(self.dq_prev, dq_o)
+        q_map = quat_mul(self.q_align, self.qR)
+        dq_b = quat_mul(quat_mul(q_map, self.dq_prev), quat_conj(q_map))
+        return quat_mul(scale_rotation(dq_b, self.p.rot_scale), self.robot_q0)
 
     def force_from_wrench(self, f_base: np.ndarray) -> np.ndarray:
         """fr3_link0 -> marco del Omni (inversa del mapeo: R^T), signo y saturación."""
@@ -620,8 +573,6 @@ class TeleopCore:
         zero = np.zeros(3)
 
         omni_ok = self._fresh(self.omni_t, now, self.p.omni_timeout_s)
-        if self.p.orientation_mode == 'wrist':
-            omni_ok = omni_ok and self._fresh(self.wrist_t, now, self.p.omni_timeout_s)
         meas_ok = self._fresh(self.meas_t, now, self.p.measured_timeout_s)
         wrench_ok = self._fresh(self.wrench_t, now, self.p.wrench_timeout_s)
 
@@ -690,14 +641,13 @@ class TeleopCore:
         elif (self.state == State.HOLD and self.button_pressed
               and not self.require_release):
             self.omni_p0, self.omni_q0 = self.omni_p.copy(), self.omni_q.copy()
-            self.wrist0 = None if self.wrist is None else self.wrist.copy()
-            self.twist = 0.0
             keep = (float(np.linalg.norm(self.hold_p - self.meas_p)) <= self.p.reindex_keep_m
                     and quat_angle_between(self.hold_q, self.meas_q) <= self.p.reindex_keep_rad)
             if keep:
                 self.robot_p0, self.robot_q0 = self.hold_p.copy(), self.hold_q.copy()
             else:
                 self.robot_p0, self.robot_q0 = self.meas_p.copy(), self.meas_q.copy()
+            self._align_stylus_with_tool()
             self.state = State.ENGAGED
             events.append('Clutch pulsado: indexado desde '
                           + ('el último objetivo' if keep else 'la pose medida'))
