@@ -1,0 +1,572 @@
+% Manual de usuario de la teleoperación del FR3 con el Omni.
+%
+% OVERLEAF: sube la carpeta docs/manual completa (manual.tex e img/). Compilador: pdfLaTeX.
+%
+% FOTOS: cada hueco indica el nombre del archivo y lo que debe verse. Pon la foto en img/ con ese
+% nombre (.jpg, .jpeg, .png o .pdf) y aparecerá sola. Al final del PDF sale la lista de lo que falta;
+% desaparece cuando está todo.
+%   \foto[ancho]{nombre-archivo}{qué debe verse}{pie de figura}     ancho entre 0 y 1 (0.75 por defecto)
+%   \pendiente{texto}                                               dato por confirmar o redactar
+
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel}
+\usepackage{microtype}
+\usepackage[margin=2.5cm,headheight=14pt]{geometry}
+\usepackage{graphicx,float,booktabs,tabularx,array,enumitem,amssymb,fancyhdr,tikz}
+\usepackage[most]{tcolorbox}
+\usepackage{tocloft}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{positioning,arrows.meta}
+
+% ------------------------------------------------------------------ datos de la portada
+\newcommand{\titulomanual}{Teleoperación del robot Franka FR3 con mando háptico}
+\newcommand{\autores}{\pendiente{nombres de los autores}}
+\newcommand{\centro}{\pendiente{asignatura, titulación y universidad}}
+\newcommand{\version}{Borrador}
+
+% ------------------------------------------------------------------ estilo
+\definecolor{azul}{HTML}{2563C9}
+\definecolor{turquesa}{HTML}{0F8F86}
+\definecolor{verde}{HTML}{1F9D55}
+\definecolor{rojo}{HTML}{C62828}
+\definecolor{naranja}{HTML}{C2410C}
+\definecolor{gris}{HTML}{475569}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=2pt}
+\setlength{\cftsecnumwidth}{2em}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small Manual de usuario}\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\thepage}
+
+\newtcolorbox{peligro}{colback=rojo!6,colframe=rojo,fonttitle=\bfseries,title=PELIGRO,breakable}
+\newtcolorbox{aviso}{colback=naranja!6,colframe=naranja,fonttitle=\bfseries,title=Atención,breakable}
+\newtcolorbox{consejo}{colback=azul!5,colframe=azul,fonttitle=\bfseries,title=Consejo,breakable}
+\newtcblisting{orden}{listing only,colback=black!4,colframe=black!35,boxrule=0.4pt,
+  left=4pt,right=4pt,top=1pt,bottom=1pt,listing options={basicstyle=\ttfamily\small,columns=fullflexible,breaklines=true}}
+
+\newcommand{\boton}[1]{\textbf{«#1»}}
+\newcommand{\muestra}[1]{\textcolor{#1}{\rule{1.1em}{1.1em}}}
+\newcommand{\casilla}{\item[$\square$]}
+
+% ------------------------------------------------------------------ fotos y datos pendientes
+\makeatletter
+\newcounter{pendientes}
+\newcommand{\anotar}[1]{\stepcounter{pendientes}\addcontentsline{pen}{subsection}{#1}}
+\newcommand{\pendiente}[1]{\colorbox{yellow!60}{\strut\small[PENDIENTE: #1]}}
+\newcommand{\porconfirmar}[1]{\anotar{Texto: #1}%
+  \begin{tcolorbox}[colback=yellow!25,colframe=yellow!60!black,boxrule=0.5pt]\textbf{Pendiente.} #1\end{tcolorbox}}
+\newcommand{\fotoruta}{}
+\newcommand{\buscarfoto}[1]{\renewcommand{\fotoruta}{}%
+  \@for\ext:=jpg,jpeg,png,pdf,JPG,PNG\do{\ifx\fotoruta\@empty\IfFileExists{img/#1.\ext}{\edef\fotoruta{img/#1.\ext}}{}\fi}}
+\newcommand{\foto}[4][0.75]{\begin{figure}[H]\centering\buscarfoto{#2}%
+  \ifx\fotoruta\@empty
+    \anotar{Foto \texttt{#2}: #3}%
+    \begin{tcolorbox}[enhanced,width=#1\linewidth,height=5cm,valign=center,halign=center,
+      colback=black!3,frame hidden,borderline={1pt}{0pt}{black!45,dashed}]
+      {\large\bfseries FOTO}\par\texttt{img/#2}\par\medskip\small #3
+    \end{tcolorbox}%
+  \else\includegraphics[width=#1\linewidth]{\fotoruta}\fi
+  \caption{#4}\label{fig:#2}\end{figure}}
+\newcommand{\listapendientes}{\ifnum\value{pendientes}>0
+  \clearpage\section*{Lista de fotos y textos pendientes}\markboth{Pendientes}{}%
+  Esta página desaparece cuando no falta nada.\par{\small\@starttoc{pen}}\fi}
+\makeatother
+
+\begin{document}
+
+% ================================================================== PORTADA
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Huge\bfseries Manual de usuario\par}\vspace{6mm}
+  {\LARGE \titulomanual\par}\vspace{12mm}
+  \foto[0.85]{portada}{El sistema completo en uso: operador con el Omni y la pantalla, y el robot al fondo.}{Sistema de teleoperación.}
+  \vfill
+  {\large \autores\par}\vspace{3mm}{\centro\par}\vspace{6mm}{\version\ -- \today\par}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\tableofcontents
+\clearpage
+
+% ================================================================== 1
+\section{Introducción}
+
+Este sistema permite mover un brazo robótico Franka FR3 a distancia con un mando háptico Omni (Touch). El
+robot copia el movimiento y los giros del lápiz del mando y, cuando toca algo, el lápiz devuelve parte de la
+fuerza a la mano. La aplicación prevista es la realización de ecografías a distancia.
+
+\subsection{A quién va dirigido}
+
+\begin{tabularx}{\linewidth}{@{}l L l@{}}
+\toprule
+\textbf{Persona} & \textbf{Qué hace} & \textbf{Secciones}\\
+\midrule
+\textbf{Operador} & Maneja el robot con el mando y la pantalla. No necesita saber de robótica. &
+  \ref{sec:seguridad}, \ref{sec:interfaz} y \ref{sec:manejo}\\
+\textbf{Técnico} & Conecta, enciende, resuelve incidencias y apaga el sistema. & Todas\\
+\textbf{Responsable de la seta} & Permanece junto al robot con la seta de emergencia en la mano. &
+  \ref{sec:seguridad}\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Palabras que se usan en este manual}
+
+\begin{description}[leftmargin=3.2cm,style=nextline]
+  \item[Mando u Omni] El dispositivo háptico de sobremesa con un lápiz.
+  \item[Herramienta] Lo que lleva el robot en el extremo: la pinza o la sonda.
+  \item[Control activo] El robot acepta las órdenes del mando. En los programas aparece como «gate armado».
+  \item[Pausa] El robot mantiene la postura y no acepta órdenes («gate desarmado»).
+  \item[Desk] La página web del propio robot, desde la que se desbloquean los frenos.
+  \item[FCI] El modo del robot que permite controlarlo desde el ordenador.
+\end{description}
+
+% ================================================================== 2
+\section{Seguridad}\label{sec:seguridad}
+
+\begin{peligro}
+Ante cualquier peligro, pulse la \textbf{seta roja de emergencia}. Pausar desde la pantalla detiene el robot
+por programa y \textbf{no la sustituye}.
+\end{peligro}
+
+\foto[0.5]{seta}{La seta de emergencia en la mano de la persona responsable.}{Seta de emergencia.}
+
+\textbf{Antes de empezar}
+\begin{itemize}
+  \item Una persona sostiene la seta durante toda la sesión y ve el robot en todo momento.
+  \item La zona que puede alcanzar el brazo está despejada, también por los lados y por detrás.
+  \item Nadie entra en esa zona con el control activo.
+  \item El cable y la herramienta no pueden engancharse ni enrollarse en la muñeca.
+\end{itemize}
+
+\textbf{Durante el uso}
+\begin{itemize}
+  \item El sistema vigila la \textbf{punta de la herramienta}, no el codo ni el resto del brazo.
+  \item Empiece siempre con movimientos lentos y al aire.
+  \item Ante una vibración, un ruido extraño o un movimiento inesperado, suelte el botón y pause.
+\end{itemize}
+
+\begin{aviso}
+El sistema es un prototipo docente. Las pruebas de contacto se hacen sobre un \textbf{fantoma}. No debe usarse
+con personas sin análisis de riesgos y aprobación ética.
+\end{aviso}
+
+\subsection{Protecciones automáticas}\label{sec:limites}
+
+% Valores de src/teleop/fr3_teleop_support/config/support_nodes.yaml: actualizar si cambian.
+\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\toprule
+\textbf{Protección} & \textbf{Valor} & \textbf{Qué ocurre}\\
+\midrule
+Fuerza de contacto & 10 N (como 1 kg) & El robot se detiene y hay que volver a activarlo\\
+Velocidad & 0,10 m/s y 29°/s & El robot no va más rápido aunque lo haga la mano\\
+Zona de trabajo & 0,60 × 1,20 × 0,85 m & La punta no sale de ella\\
+Pérdida de conexión & 0,1 s & El robot mantiene la postura\\
+\bottomrule
+\end{tabularx}
+
+% ================================================================== 3
+\section{El equipo}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=9mm and 11mm,font=\small,>={Stealth[length=2mm]},
+  caja/.style={draw=gris,fill=black!3,rounded corners,minimum height=11mm,text width=23mm,align=center}]
+  \node[caja] (omni) {Mando Omni};
+  \node[caja,right=of omni] (port) {Portátil\\\footnotesize pantalla del operador};
+  \node[caja,right=20mm of port] (pc) {PC del robot};
+  \node[caja,below=14mm of pc] (ctrl) {Controladora};
+  \node[caja,left=20mm of ctrl] (robot) {Robot FR3\\\footnotesize y herramienta};
+  \node[caja,right=14mm of ctrl,draw=rojo,fill=rojo!6] (seta) {Seta de\\emergencia};
+  \draw[<->] (omni)--node[above]{\footnotesize USB}(port);
+  \draw[<->] (port)--node[above]{\footnotesize red}(pc);
+  \draw[<->] (pc)--node[right]{\footnotesize red (C2)}(ctrl);
+  \draw[<->] (ctrl)--node[above]{\footnotesize X1}(robot);
+  \draw[->,rojo] (seta)--node[above]{\footnotesize X3}(ctrl);
+\end{tikzpicture}
+\caption{Esquema de conexión.}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{Robot Franka FR3}, con la pinza o la sonda.
+  \item \textbf{Controladora} del robot, donde se conectan el brazo, la seta y la red.
+  \item \textbf{PC del robot} (Ubuntu), dedicado a controlar el brazo.
+  \item \textbf{Portátil}, con la pantalla del operador y el programa del mando.
+  \item \textbf{Mando Omni (Touch)}, con su alimentación y su cable USB.
+  \item \textbf{Seta de emergencia} y pulsador de hombre muerto.
+  \item Dos cables de red: uno del PC a la controladora y otro del PC al portátil.
+\end{enumerate}
+
+\foto{puesto-robot}{Robot montado, con la controladora y el PC del robot a la vista.}{Puesto del robot.}
+\foto{puesto-operador}{Mesa del operador: Omni, portátil y la vista que tiene del robot.}{Puesto del operador.}
+\foto[0.6]{lapiz-botones}{Primer plano del lápiz con flechas a los botones delantero y trasero.}{Botones del lápiz.}
+
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+\textbf{Botón del lápiz} & \textbf{Función}\\
+\midrule
+Delantero & El robot sigue la mano \textbf{mientras está pulsado}\\
+Trasero & Abre o cierra la pinza con cada pulsación\\
+\bottomrule
+\end{tabularx}
+
+% ================================================================== 4
+\section{Conexiones}
+
+\begin{tabularx}{\linewidth}{@{}l L l@{}}
+\toprule
+\textbf{Conector} & \textbf{Qué se conecta} & \textbf{Cuándo}\\
+\midrule
+X1 & Controladora & Siempre\\
+X3 & Seta de emergencia & Siempre\\
+X4 & Pulsador de hombre muerto & Siempre\\
+X5 & Cable de red del PC & Solo durante el encendido\\
+C2 & Cable de red del PC & Para trabajar\\
+\bottomrule
+\end{tabularx}
+
+\foto{conexiones-robot}{Base del robot con los conectores X1, X3, X4 y X5 señalados.}{Conexiones en la base del robot.}
+\foto{conexiones-controladora}{Controladora con el interruptor de encendido y el conector C2 señalados.}{Conexiones de la controladora.}
+
+\porconfirmar{Comprobar en el laboratorio en qué equipo está cada conector y si el pulsador de hombre muerto
+(X4) actúa durante la teleoperación.}
+
+En el puesto del operador:
+\begin{enumerate}
+  \item Conecte la alimentación del Omni y su cable USB al portátil.
+  \item Conecte el cable de red entre el portátil y el PC del robot.
+  \item Conecte el cargador del portátil: con batería puede haber cortes.
+\end{enumerate}
+
+\foto{conexiones-omni}{Parte trasera del Omni con la alimentación y el USB, y el portátil con el cable de red.}{Conexiones del puesto del operador.}
+
+% ================================================================== 5
+\section{Puesta en marcha del robot}\label{sec:puesta}
+
+La realiza el técnico, en el \textbf{PC del robot}, cada vez que se enciende el equipo. Abra una terminal y
+ejecute:
+
+\begin{orden}
+cd ~/fr3_omni_ws
+scripts/puesta_en_marcha.sh
+\end{orden}
+
+El programa guía todo el proceso en seis pasos. Hace las comprobaciones y, cuando algo es manual, indica qué
+hacer y espera a que pulse \textbf{Intro}. No desbloquea los frenos ni mueve el robot.
+
+\foto{captura-puesta-en-marcha}{Captura de la terminal con el primer paso de \texttt{puesta\_en\_marcha.sh}.}{Asistente de puesta en marcha.}
+
+\subsection*{Paso 1. Comprobaciones del PC}
+Automático. Puede pedir la contraseña para poner el procesador al máximo rendimiento. Si avisa de que el
+\emph{kernel} no es de tiempo real, reinicie el PC y elija el correcto.
+
+\subsection*{Paso 2. Fecha y hora}
+Compruebe la fecha que se muestra. Si no es correcta, responda \texttt{n} y escriba la actual.
+
+\subsection*{Paso 3. Cables y encendido}
+\begin{enumerate}
+  \item Compruebe la seta (X3), el hombre muerto (X4) y la controladora (X1), y conecte el cable de red a \textbf{X5}.
+  \item Encienda la controladora. A los 30 segundos, la luz del robot parpadea en blanco.
+  \item Espere a que la luz sea \textbf{azul}, unos 30 segundos más.
+\end{enumerate}
+\foto[0.55]{robot-luz-azul}{Base del robot con la luz azul encendida.}{Robot encendido y listo para desbloquear.}
+
+\subsection*{Paso 4. Desk, con el cable en X5}
+Se abre el navegador con Desk.
+\begin{enumerate}
+  \item Entre con la cuenta del laboratorio.
+  \item En \emph{Settings / Network}, compruebe que la dirección del robot es \texttt{192.168.50.5} y que
+        \emph{DHCP client} está desactivado.
+  \item Compruebe que la zona está despejada y \textbf{desbloquee los frenos}.
+  \item Active \textbf{FCI}.
+\end{enumerate}
+\foto{captura-desk-frenos}{Captura de Desk con el botón de desbloqueo de frenos señalado (sin datos de la cuenta).}{Desbloqueo de los frenos en Desk.}
+\foto{captura-desk-fci}{Captura de Desk con la opción de activar FCI señalada (sin datos de la cuenta).}{Activación de FCI.}
+
+\subsection*{Paso 5. Cambio del cable a C2}
+Pase el cable de red de X5 a \textbf{C2}. El programa cambia la conexión y espera a que el robot responda.
+
+\subsection*{Paso 6. Desk, con el cable en C2}
+\begin{enumerate}
+  \item Acepte la conexión con el \textbf{botón del círculo azul} del robot.
+  \item Vuelva a activar \textbf{FCI}.
+\end{enumerate}
+\foto[0.55]{boton-circulo-azul}{Mando de botones del robot con el del círculo azul señalado.}{Botón para aceptar la conexión.}
+
+\begin{aviso}
+Al terminar, \textbf{cierre el navegador}. Carga el PC y puede hacer que el robot se detenga.
+\end{aviso}
+
+% ================================================================== 6
+\section{Iniciar la teleoperación}\label{sec:iniciar}
+
+\subsection{En el PC del robot}
+
+\begin{orden}
+cd ~/fr3_omni_ws
+scripts/lanzar_teleop_omni.sh
+\end{orden}
+
+\begin{enumerate}
+  \item El programa comprueba la red y arranca el robot. El portátil tiene que estar encendido y conectado.
+  \item Pregunta si la seta está en la mano y la zona revisada. Compruébelo y pulse Intro: el robot pasa a
+        estar controlado por el PC y mantiene su postura.
+  \item Pone a cero la medida de fuerza. \textbf{No toque el robot ni la herramienta.}
+  \item Al terminar muestra \texttt{Robot listo. Gate DESARMADO} y se queda vigilando el sistema.
+\end{enumerate}
+
+Deje esta ventana abierta y visible: ahí aparecen los avisos.
+
+\foto{captura-robot-listo}{Captura de la terminal con «Robot listo. Gate DESARMADO» y «Vigilando».}{PC del robot preparado.}
+
+\subsection{En el portátil}
+
+Haga doble clic en el icono \textbf{OmniFR3} del escritorio o ejecute en una terminal, desde la carpeta del
+proyecto:
+
+\begin{orden}
+scripts/lanzar_omni.sh --interfaz
+\end{orden}
+
+Se abren una terminal, una ventana del mando y la pantalla del operador. No cierre ninguna.
+
+\foto{captura-portatil-listo}{Captura del escritorio del portátil con el icono OmniFR3, la terminal con «Omni listo» y la interfaz.}{Portátil preparado.}
+
+% ================================================================== 7
+\section{La pantalla del operador}\label{sec:interfaz}
+
+\foto[1]{interfaz-pausa}{Interfaz con el robot en pausa.}{Pantalla del operador con el robot en pausa.}
+
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+\textbf{Zona} & \textbf{Qué muestra}\\
+\midrule
+Recuadro superior & El estado del robot, con un color y una frase\\
+Preparación del sistema & Las comprobaciones. Todas deben estar en verde\\
+Control & Los botones para activar y pausar, y los pasos que seguir\\
+Fuerza de contacto & La fuerza con la que toca el robot y el límite de parada\\
+Mando háptico & Si el botón delantero está pulsado\\
+Pinza & Si está abierta o cerrada\\
+Zona de trabajo & La posición de la herramienta dentro del espacio permitido\\
+Historial & Lo que ha ocurrido, con la hora\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Colores del recuadro de estado}
+
+\begin{tabularx}{\linewidth}{@{}c l L@{}}
+\toprule
+ & \textbf{Estado} & \textbf{Qué hacer}\\
+\midrule
+\muestra{gris} & Sistema no preparado & Mirar qué comprobación falta y avisar al técnico\\
+\muestra{azul} & Robot en pausa & Activar el control cuando se quiera empezar\\
+\muestra{turquesa} & Control activo, robot quieto & Pulsar el botón delantero para mover\\
+\muestra{verde} & El robot sigue su mano & Soltar el botón para dejarlo quieto\\
+\muestra{rojo} & Parada de seguridad & Ver la sección \ref{sec:incidencias}\\
+\muestra{naranja} & Sin conexión con el robot & El robot mantiene la postura. Avisar al técnico\\
+\bottomrule
+\end{tabularx}
+
+\foto[1]{interfaz-siguiendo}{Interfaz con el robot siguiendo la mano.}{Pantalla con el robot en movimiento.}
+
+% ================================================================== 8
+\section{Manejo del robot}\label{sec:manejo}
+
+\subsection{Activar el control}
+\begin{enumerate}
+  \item Compruebe que todo está en verde y que la persona de la seta está preparada.
+  \item Suelte los botones del lápiz.
+  \item Mantenga pulsado \boton{Activar control} durante \textbf{un segundo}.
+\end{enumerate}
+
+El robot no se mueve al activarlo: solo lo hace con el botón delantero pulsado.
+
+\begin{consejo}
+La primera pulsación de cada botón después de arrancar puede no tener efecto. Suelte y vuelva a pulsar.
+\end{consejo}
+
+\subsection{Coger el lápiz}
+Sujételo como un bolígrafo, apuntando hacia delante, con el dedo índice sobre el botón delantero y la
+muñeca relajada.
+\foto[0.65]{agarre-lapiz}{Mano sujetando el lápiz con el índice en el botón delantero.}{Postura recomendada.}
+
+\subsection{Mover el robot}
+Mantenga pulsado el botón delantero y mueva la mano \textbf{despacio}. El robot recorre la misma distancia:
+adelante es adelante, izquierda es izquierda y arriba es arriba. Al soltar, se queda quieto.
+\foto{movimiento}{Operador moviendo el lápiz y el robot acompañando el movimiento (o dos fotos, antes y después).}{Movimiento del robot.}
+
+\subsection{Girar la herramienta}
+La herramienta copia los giros que haga el lápiz \textbf{desde que se pulsa el botón}. Al pulsar no gira sola,
+aunque el lápiz y la herramienta apunten a sitios distintos.
+
+Con la herramienta apuntando hacia abajo:
+
+\begin{tabularx}{\linewidth}{@{}L L@{}}
+\toprule
+\textbf{Lápiz} & \textbf{Herramienta}\\
+\midrule
+Girarlo sobre sí mismo & Gira sobre su eje\\
+Llevar la punta a la izquierda & Su punta va a la izquierda\\
+Levantar la punta & Su punta va hacia delante\\
+\bottomrule
+\end{tabularx}
+
+\foto{giros}{Tres parejas de fotos, lápiz y herramienta: girar sobre el eje, punta a la izquierda y punta arriba.}{Correspondencia entre los giros del lápiz y los de la herramienta.}
+
+\porconfirmar{Comprobar en el robot real los tres giros de la tabla antes de dar por buena esta sección.}
+
+\begin{consejo}
+Para desplazar sin girar, mantenga el lápiz apuntando siempre al mismo sitio mientras mueve la mano.
+\end{consejo}
+
+\subsection{Recolocar la mano}
+Cuando la mano llegue al final de su recorrido, haga como al levantar y apoyar un ratón:
+\begin{enumerate}
+  \item \textbf{Suelte} el botón delantero. El robot se queda quieto.
+  \item Lleve la mano al \textbf{centro} del recorrido del mando.
+  \item Oriente el lápiz de forma \textbf{parecida a la herramienta}, con la muñeca lejos de sus topes.
+  \item \textbf{Pare la mano} y vuelva a pulsar.
+\end{enumerate}
+Los movimientos grandes se hacen por tramos.
+
+\subsection{Usar la pinza}
+Pulse el botón trasero para cerrarla y otra vez para abrirla. Solo funciona con el control activo.
+
+\begin{aviso}
+Si la pinza sujeta la sonda, una pulsación del botón trasero \textbf{la suelta}.
+\end{aviso}
+
+\subsection{Trabajar en contacto}
+\begin{enumerate}
+  \item Acérquese despacio. Al tocar, notará resistencia en el lápiz y subirá la barra de fuerza.
+  \item Ajuste la presión mirando la barra. El lápiz transmite aproximadamente un 30\,\% de la fuerza real.
+  \item Si se alcanza el límite, el robot se detiene solo.
+\end{enumerate}
+
+\begin{aviso}
+Al soltar el botón con la herramienta apoyada, el robot \textbf{mantiene la presión}, pero deja de notarse en el
+lápiz. Sepárese antes de recolocar la mano.
+\end{aviso}
+
+\foto{contacto-fantoma}{Herramienta en contacto con el fantoma.}{Contacto con el fantoma.}
+
+\porconfirmar{Procedimiento específico de la ecografía (sujeción de la sonda, gel, recorrido e imagen), cuando se
+haya probado con el fantoma.}
+
+\subsection{Pausar}
+Pulse \boton{Pausar robot}, la \textbf{barra espaciadora} o \textbf{Esc}. El robot mantiene la postura. Las
+teclas solo funcionan si la pantalla del operador es la ventana activa.
+
+% ================================================================== 9
+\section{Terminar y apagar}
+\begin{enumerate}
+  \item Separe la herramienta y deje el brazo en una postura segura.
+  \item Pulse \boton{Pausar robot}.
+  \item \textbf{Portátil:} pulse Ctrl+C en la terminal y espere a que se cierre todo. Cerrar solo la pantalla del
+        operador no detiene el programa.
+  \item \textbf{PC del robot:} pulse Ctrl+C en la terminal y espere al mensaje \texttt{Todo parado}.
+  \item Apague el robot.
+\end{enumerate}
+
+\porconfirmar{Pasos exactos para apagar el robot en el laboratorio: desactivar FCI, bloquear los frenos, apagar
+desde Desk y apagar la controladora.}
+
+\foto{robot-apagado}{Postura en la que debe quedar el robot al terminar.}{Postura de apagado.}
+
+% ================================================================== 10
+\section{Incidencias}\label{sec:incidencias}
+
+\subsection{Para el operador}
+
+\foto[1]{interfaz-parada}{Interfaz con una parada por fuerza.}{Parada de seguridad por exceso de fuerza.}
+
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.2cm} L@{}}
+\toprule
+\textbf{Qué ocurre} & \textbf{Qué hacer}\\
+\midrule
+Fuerza excesiva: el robot se ha detenido & Suelte el botón. Cuando sea seguro, active el control y retírese despacio\\
+El robot deja de seguir la mano & Suelte el botón, vuelva a pulsar y muévase más despacio. Puede haber llegado al
+  borde de la zona de trabajo\\
+El lápiz vibra al tocar & Suelte el botón y acérquese con menos velocidad\\
+La pinza no responde & Compruebe que el control está activo y vuelva a pulsar\\
+Se ha perdido la posición o la medida de fuerza & No reactive el control. Avise al técnico\\
+Sin conexión con el robot & El robot mantiene la postura. Avise al técnico\\
+\bottomrule
+\end{tabularx}
+
+\subsection{Para el técnico}
+
+\subsubsection*{El robot se ha parado}
+La ventana del PC del robot avisa de un \texttt{REFLEJO} o de datos \texttt{CONGELADOS}, o se ha pulsado la seta.
+Volver a activar el control no basta:
+\begin{enumerate}
+  \item Pulse Ctrl+C en \texttt{lanzar\_teleop\_omni.sh}.
+  \item Libere la seta si está pulsada.
+  \item En Desk, revise el error, desbloquee los frenos y active FCI.
+  \item Si el brazo está en un tope o fuera de la zona de trabajo, recolóquelo a mano.
+  \item Cierre el navegador y vuelva a la sección \ref{sec:iniciar}.
+\end{enumerate}
+\foto{recolocar-robot}{Técnico moviendo el brazo a mano con los botones de guiado.}{Recolocación manual del brazo.}
+
+\subsubsection*{Problemas frecuentes}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.2cm} L@{}}
+\toprule
+\textbf{Mensaje o síntoma} & \textbf{Solución}\\
+\midrule
+El robot no responde & Cable en C2 y perfil de red \texttt{Franka FR3} activo\\
+El portátil no responde & Cable entre los dos equipos. En el portátil: \texttt{nmcli connection up ros-link}\\
+El robot se para a menudo & Cierre programas en el PC y repita la sección \ref{sec:puesta}, que pone el procesador
+  al máximo rendimiento\\
+El driver no puede abrir el Omni & Revise el USB y la alimentación del mando\\
+El robot está fuera de la zona de trabajo & Recoloque el brazo a mano\\
+La fuerza no es cero sin tocar nada & En pausa y sin tocar el robot, pulse \boton{Poner a cero el sensor de fuerza}\\
+\bottomrule
+\end{tabularx}
+
+La información completa está en la carpeta \texttt{docs} del proyecto:
+
+{\small\url{https://github.com/marionicolasmoragit/fr3_omni_ws}}
+
+% ================================================================== ANEXO
+\clearpage
+\section*{Anexo. Lista de comprobación}
+\addcontentsline{toc}{section}{Anexo. Lista de comprobación}
+\markboth{Lista de comprobación}{}
+
+\textbf{Antes de encender}
+\begin{itemize}
+  \casilla Zona del robot despejada
+  \casilla Seta, hombre muerto y controladora conectados
+  \casilla Omni con alimentación y USB; portátil con el cargador
+  \casilla Cable de red entre el portátil y el PC del robot
+\end{itemize}
+
+\textbf{Antes de activar el control}
+\begin{itemize}
+  \casilla Una persona con la seta en la mano, viendo el robot
+  \casilla Navegador cerrado en el PC del robot
+  \casilla «Robot listo» en el PC y «Omni listo» en el portátil
+  \casilla Todas las comprobaciones de la pantalla en verde
+  \casilla Fuerza próxima a cero sin tocar nada
+  \casilla Prueba de movimiento lenta y al aire
+\end{itemize}
+
+\textbf{Al terminar}
+\begin{itemize}
+  \casilla Herramienta separada y robot en pausa
+  \casilla Programas cerrados en el portátil y en el PC del robot
+  \casilla Robot apagado
+\end{itemize}
+
+\listapendientes
+
+\end{document}

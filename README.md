@@ -17,6 +17,7 @@ Los dos se conectan con un cable de red.
 |---|---|
 | este README | instalar y lanzar |
 | [`docs/uso.md`](docs/uso.md) | manejar el robot, parar, recuperarse de un error y problemas frecuentes |
+| [`docs/manual/`](docs/manual/manual.tex) | manual de usuario en LaTeX, para imprimir o entregar (borrador, faltan fotos) |
 | [`docs/arquitectura.md`](docs/arquitectura.md) | qué nodos hay y cómo se comunican |
 | [`docs/red.md`](docs/red.md) | red entre los equipos |
 | [`omni_teleop`](src/teleop/omni_teleop/README.md) | nodo del portátil: mapeo, clutch y parámetros |

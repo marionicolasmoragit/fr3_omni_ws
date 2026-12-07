@@ -11,3 +11,13 @@ __pycache__/
 /docker/omni_config/
 # notas locales
 /CLAUDE.md
+# auxiliares de LaTeX
+/docs/manual/*.aux
+/docs/manual/*.log
+/docs/manual/*.out
+/docs/manual/*.toc
+/docs/manual/*.pen
+/docs/manual/*.listing
+/docs/manual/*.fls
+/docs/manual/*.fdb_latexmk
+/docs/manual/*.synctex.gz
