@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FR3 2 - Teleoperacion
+Comment=Arranca el robot, la seguridad y el vigilante (PC del robot)
+Exec=bash -c "trap : INT; ~/fr3_omni_ws/scripts/lanzar_teleop_omni.sh; echo; read -rp 'Pulsa Enter para cerrar la ventana'"
+Icon=fr3-2-teleoperacion.png
+Terminal=true
+Categories=Science;Robotics;

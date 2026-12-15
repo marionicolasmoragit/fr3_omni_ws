@@ -14,6 +14,9 @@
 3. `scripts/lanzar_teleop_omni.sh`. Arranca el robot, activa el control por par (pide confirmación), pone a
    cero la fuerza (no toques el robot) y se queda mostrando los avisos del **vigilante**.
 
+Los pasos 1 y 3 también se pueden lanzar con iconos del escritorio. Para instalarlos (una vez):
+`scripts/escritorio/instalar.sh`.
+
 **Portátil**
 
 4. `scripts/lanzar_omni.sh --interfaz`, en una terminal normal del escritorio.
