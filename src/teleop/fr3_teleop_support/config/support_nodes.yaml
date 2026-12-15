@@ -42,7 +42,7 @@ wrench_feedback:
     zero_bias_seconds: 1.0
 
     # Fuerza para el Omni
-    haptic_deadband_n: 2.5        # al aire la fuerza estimada ronda 2 N (esfuerzo del propio robot): no se envia
+    haptic_deadband_n: 0.5
     haptic_scale: 0.3             # fraccion de la fuerza real que llega al Omni
     haptic_max_force_n: 2.5       # UNICO limite de la fuerza del Omni (pico del Touch 3.3 N; continuo 0.88 N)
     haptic_sign: 1.0              # dejar en 1.0: el sentido se ajusta en omni_teleop.yaml
