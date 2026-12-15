@@ -14,8 +14,8 @@ teleop_gate:
     publish_rate_hz: 200.0
 
     # Caja de trabajo de la punta en base_frame [m]. Ajustar la z minima a la mesa o al fantoma.
-    workspace_min: [0.20, -0.60, 0.15]
-    workspace_max: [0.80, 0.60, 1.00]
+    workspace_min: [0.20, -0.70, 0.15]
+    workspace_max: [0.90, 0.70, 1.00]
 
     max_lin_speed: 0.10           # m/s del objetivo (el robot nunca recibe saltos)
     max_ang_speed: 0.5            # rad/s

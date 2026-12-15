@@ -58,8 +58,8 @@ class OperatorUiNode(Node):
         d("zero_bias_service", "/wrench_feedback/zero_bias")
         # Valores por defecto (si no se pueden leer del gate)
         d("force_limit_n", 10.0)
-        d("workspace_min", [0.20, -0.60, 0.15])
-        d("workspace_max", [0.80, 0.60, 1.00])
+        d("workspace_min", [0.20, -0.70, 0.15])
+        d("workspace_max", [0.90, 0.70, 1.00])
         d("gripper_open_width_m", 0.078)
         gp = lambda n: self.get_parameter(n).value  # noqa: E731
 

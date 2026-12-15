@@ -436,7 +436,7 @@ class WorkspaceView(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.p, self.lo, self.hi = None, (0.2, -0.6, 0.15), (0.8, 0.6, 1.0)
+        self.p, self.lo, self.hi = None, (0.2, -0.7, 0.15), (0.9, 0.7, 1.0)
         self.warn = False
         self.setMinimumHeight(190)
 

@@ -103,8 +103,8 @@ class Snapshot:
     teleop_publishers: int = 0                    # publicadores de /teleop/target_pose_raw
     controller_ready: bool = False                # alguien escucha /target_pose (CRISP)
     # Configuracion (se intenta leer de teleop_gate; si no, valores del YAML)
-    ws_min: Tuple[float, float, float] = (0.20, -0.60, 0.15)
-    ws_max: Tuple[float, float, float] = (0.80, 0.60, 1.00)
+    ws_min: Tuple[float, float, float] = (0.20, -0.70, 0.15)
+    ws_max: Tuple[float, float, float] = (0.90, 0.70, 1.00)
     force_limit: float = 10.0
     open_width: float = 0.078
 

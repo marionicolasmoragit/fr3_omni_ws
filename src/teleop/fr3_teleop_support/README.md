@@ -61,7 +61,7 @@ Cada orden en `/teleop/gripper_toggle`, que envía `omni_teleop` al pulsar `back
 
 `config/controllers_crisp.yaml` define la rigidez de CRISP (`k_pos_*`, `k_rot_*`). Más rigidez sigue mejor las
 órdenes y empuja más fuerte. Con el gate en marcha, la fuerza máxima es aproximadamente **rigidez × adelanto**:
-600 N/m × 0.02 m = 12 N, y 20 Nm/rad × 10° ≈ 3.5 Nm.
+1000 N/m × 0.02 m = 20 N, y 20 Nm/rad × 10° ≈ 3.5 Nm.
 
 ## Lo que no cubre
 

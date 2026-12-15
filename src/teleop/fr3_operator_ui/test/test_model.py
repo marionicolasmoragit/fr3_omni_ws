@@ -69,7 +69,7 @@ def test_force_levels():
 
 
 def test_edge_warning_only_when_armed():
-    s = ready(measured_p=(0.79, 0.0, 0.5))
+    s = ready(measured_p=(0.89, 0.0, 0.5))
     assert build_view(s, NOW).edge_warning is None
     s.gate_status = "TRACKING"
     assert "delante" in build_view(s, NOW).edge_warning

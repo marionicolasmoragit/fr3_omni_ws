@@ -139,8 +139,8 @@
           max_jerk: 10.0
           min_jerk: -10.0
   # CRISP. Mas rigidez (k_*) sigue mejor las ordenes y empuja mas fuerte. Fuerza maxima aproximada:
-  #   con el gate:       rigidez x adelanto (max_lead_*): 600 x 0.02 = 12 N; 20 x 10 grados = 3.5 Nm
-  #   si el gate falla:  rigidez x error_clip:            600 x 0.03 = 18 N; 20 x 0.2 = 4 Nm
+  #   con el gate:       rigidez x adelanto (max_lead_*): 1000 x 0.02 = 20 N; 20 x 10 grados = 3.5 Nm
+  #   si el gate falla:  rigidez x error_clip:            1000 x 0.02 = 20 N; 20 x 0.2 = 4 Nm
   cartesian_impedance_controller:
     ros__parameters:
       joints:
@@ -162,16 +162,16 @@
       limit_torques: true
       max_delta_tau: 0.5                   # Nm por ciclo de 1 ms
       task:
-        k_pos_x: 600.0
-        k_pos_y: 600.0
-        k_pos_z: 600.0
+        k_pos_x: 1000.0
+        k_pos_y: 1000.0
+        k_pos_z: 1000.0
         k_rot_x: 20.0
         k_rot_y: 20.0
         k_rot_z: 20.0
         error_clip:
-          x: 0.03
-          y: 0.03
-          z: 0.03
+          x: 0.02
+          y: 0.02
+          z: 0.02
           rx: 0.2
           ry: 0.2
           rz: 0.2
@@ -195,7 +195,7 @@
           fr3_joint7:
             value: 1.0
       variable_max_stiffness:              # tope: limita tambien las k_* de arriba
-        translational: 600.0
+        translational: 1000.0
         rotational: 25.0
       variable_stiffness:
         enabled: false
